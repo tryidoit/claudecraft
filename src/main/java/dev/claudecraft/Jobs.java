@@ -173,6 +173,7 @@ final class Jobs implements Script.Host {
       if (BOT.contains(verb)) return bot(cmd);
       if (verb.equals("goto") || verb.equals("go")) return go(rest);
       if (verb.equals("edit")) return new Done("err! edit is not available yet");
+      if (Work.VERBS.contains(verb)) return Work.op(w);
       if (verb.equals("locate")) return union("locate_structure " + rest);
       if (verb.equals("smelt") || verb.equals("cook")) return union("get " + rest);
       if (UNION.contains(verb)) return union(cmd);

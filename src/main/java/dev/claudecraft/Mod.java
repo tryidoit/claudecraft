@@ -76,6 +76,11 @@ public class Mod implements ClientModInitializer {
       if (Auto.active()) Auto.tick(); else rules(client);
       Bot.tick();
     });
+    net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+      if (level.isClientSide()) Stock.clicked(hit.getBlockPos());
+      return net.minecraft.world.InteractionResult.PASS;
+    });
+    ClientTickEvents.END_CLIENT_TICK.register(client -> { if (client.player != null && client.player.tickCount % 5 == 0) Stock.tick(); });
     Thread t = new Thread(this::serve, "claudecraft-server"); t.setDaemon(true); t.start();
   }
 
@@ -127,7 +132,7 @@ public class Mod implements ClientModInitializer {
       switch (tool) {
         case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" : "") + drain()));
         case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
-        case "find" -> f.complete(text(pre + World.find(str(a, "q", ""), num(a, "n", 8)) + drain()));
+        case "find" -> { String q = str(a, "q", ""), stored = q.isEmpty() ? "" : Stock.where(q); f.complete(text(pre + World.find(q, num(a, "n", 8)) + (stored.isEmpty() ? "" : NL + stored) + drain())); }
         case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));
         case "do" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
