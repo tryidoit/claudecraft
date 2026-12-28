@@ -35,7 +35,20 @@ final class World {
     if (p == null) return "";
     return "hp=" + Math.round(p.getHealth()) + " food=" + p.getFoodData().getFoodLevel() + " at=" + rel(p.blockPosition());
   }
+  private static final Map<String, String> sent = new HashMap<>();
+  /** Only the status values that changed since they were last sent. */
+  static String delta() {
+    var p = Mod.mc().player;
+    if (p == null) return "";
+    var held = p.getMainHandItem();
+    String[][] now = {{"hp", "" + Math.round(p.getHealth())}, {"food", "" + p.getFoodData().getFoodLevel()}, {"at", rel(p.blockPosition())},
+      {"gm", Mod.mc().gameMode.getPlayerMode().getName()}, {"held", held.isEmpty() ? "empty" : BuiltInRegistries.ITEM.getKey(held.getItem()).getPath()}, {"dim", dim()}};
+    StringBuilder b = new StringBuilder();
+    for (String[] v : now) if (!v[1].equals(sent.put(v[0], v[1]))) b.append(b.length() == 0 ? "" : " ").append(v[0]).append('=').append(v[1]);
+    return b.toString();
+  }
   static String status() {
+    sent.clear(); delta();
     var mc = Mod.mc(); var p = mc.player;
     long t = mc.level.getOverworldClockTime() % 24000;
     String[] dirs = {"S", "W", "N", "E"};

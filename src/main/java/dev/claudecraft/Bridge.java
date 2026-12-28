@@ -11,6 +11,7 @@ public final class Bridge {
     Path conn = Path.of(a[0]);
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
     PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
+    stdout = out;
     String line;
     while ((line = in.readLine()) != null) {
       try {
@@ -27,10 +28,30 @@ public final class Bridge {
         else if (method.equals("tools/call")) res = call(conn, m.getAsJsonObject("params"));
         JsonObject r = new JsonObject();
         r.addProperty("jsonrpc", "2.0"); r.add("id", m.get("id")); r.add("result", res);
-        out.print(r.toString()); out.print((char)10); out.flush();
+        synchronized (out) { out.print(r.toString()); out.print((char)10); out.flush(); }
       } catch (Exception e) { System.err.println(e); }
     }
   }
+  static PrintStream stdout;
+
+  /** Progress notifications while a call runs, for clients that send a progressToken. */
+  private static Thread progress(JsonObject params) {
+    if (!params.has("_meta") || !params.getAsJsonObject("_meta").has("progressToken")) return null;
+    var token = params.getAsJsonObject("_meta").get("progressToken");
+    Thread t = new Thread(() -> {
+      try {
+        for (int i = 1; ; i++) {
+          Thread.sleep(10000);
+          JsonObject p = new JsonObject(); p.add("progressToken", token); p.addProperty("progress", i);
+          JsonObject n = new JsonObject(); n.addProperty("jsonrpc", "2.0"); n.addProperty("method", "notifications/progress"); n.add("params", p);
+          synchronized (stdout) { stdout.print(n.toString()); stdout.print((char) 10); stdout.flush(); }
+        }
+      } catch (InterruptedException ignored) { }
+    });
+    t.setDaemon(true); t.start();
+    return t;
+  }
+
   static JsonObject call(Path conn, JsonObject params) {
     JsonObject item = new JsonObject();
     boolean error = false;
@@ -44,7 +65,10 @@ public final class Bridge {
         q.add("args", params.has("arguments") ? params.get("arguments") : new JsonObject());
         Writer w = new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8);
         w.write(q.toString()); w.write(10); w.flush();
-        String reply = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)).readLine();
+        Thread beat = progress(params);
+        String reply;
+        try { reply = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8)).readLine(); }
+        finally { if (beat != null) beat.interrupt(); }
         item = JsonParser.parseString(reply).getAsJsonObject();
         fresh = false;
       }

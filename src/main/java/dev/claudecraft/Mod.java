@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class Mod implements ClientModInitializer {
-  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, commands = true; public int vertical = 8, port = 25599; public String token; }
+  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, commands = true; public int vertical = 8, port = 25599, wait = 55; public String token; }
   static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   static final String NL = String.valueOf((char)10);
   public static Cfg cfg = new Cfg();
@@ -34,7 +34,12 @@ public class Mod implements ClientModInitializer {
   static Minecraft mc() { return Minecraft.getInstance(); }
   static synchronized void event(String s) {
     if (s.length() > 140) s = s.substring(0, 140);
-    events.add(s); while (events.size() > 15) events.poll();
+    if (s.equals(events.peekLast())) return;
+    events.add(s);
+    // game messages are mostly noise: keep the last three of them
+    int msgs = 0; for (String e : events) if (e.startsWith("msg ")) msgs++;
+    for (var it = events.iterator(); msgs > 3 && it.hasNext(); ) if (it.next().startsWith("msg ")) { it.remove(); msgs--; }
+    while (events.size() > 8) events.poll();
   }
   static synchronized String drain() {
     if (events.isEmpty()) return "";
@@ -123,9 +128,9 @@ public class Mod implements ClientModInitializer {
         case "status" -> f.complete(text(World.status() + memory() + drain()));
         case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
         case "find" -> f.complete(text(pre + World.find(str(a, "q", ""), num(a, "n", 8)) + drain()));
-        case "inv" -> f.complete(text(pre + Inv.view() + drain()));
-        case "go" -> Bot.go(str(a, "to", ""), str(a, "mode", "auto"), a.has("dig") && a.get("dig").getAsBoolean(), num(a, "near", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + NL + World.brief() + drain())); });
-        case "act" -> Bot.act(str(a, "do", ""), r -> { Backup.releaseSoon(); f.complete(text(pre + r + NL + World.brief() + drain())); });
+        case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));
+        case "go" -> Bot.go(str(a, "to", ""), str(a, "mode", "auto"), a.has("dig") && a.get("dig").getAsBoolean(), num(a, "near", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + changed() + drain())); });
+        case "act" -> Bot.act(str(a, "do", ""), r -> { Backup.releaseSoon(); f.complete(text(pre + r + changed() + drain())); });
         case "key" -> Bot.key(str(a, "q", ""), str(a, "run", null), num(a, "hold", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + drain())); });
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
         case "mem" -> f.complete(text(pre + mem(a)));
@@ -136,6 +141,7 @@ public class Mod implements ClientModInitializer {
     } catch (Exception e) { e.printStackTrace(); f.complete(text("error: " + e.getMessage() + drain())); }
   }
 
+  static String changed() { String d = World.delta(); return d.isEmpty() ? "" : NL + d; }
   static Path memFile() {
     String k = mc().hasSingleplayerServer() ? mc().getSingleplayerServer().getWorldData().getLevelName() : mc().getCurrentServer() != null ? mc().getCurrentServer().ip : "server";
     StringBuilder b = new StringBuilder();

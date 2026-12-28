@@ -63,7 +63,7 @@ final class Auto {
 
   private static void await(Consumer<String> cb) {
     if (waiter != null) waiter.accept("superseded");
-    waiter = cb; deadline = System.currentTimeMillis() + 45000;
+    waiter = cb; deadline = System.currentTimeMillis() + Math.max(10, Math.min(230, Mod.cfg.wait)) * 1000L;
   }
 
   private static void reply(String s) { if (waiter != null) { var w = waiter; waiter = null; w.accept(s); } }
@@ -233,16 +233,14 @@ final class Auto {
 
   private static String report(String head) {
     var p = Mod.mc().player;
-    StringBuilder b = new StringBuilder(head).append(": ").append(name).append(Mod.NL)
-      .append((System.currentTimeMillis() - start) / 1000).append("s, at ").append(World.rel(p.blockPosition()))
-      .append(" (moved ").append((int) Math.sqrt(startPos.distSqr(p.blockPosition()))).append("), hp ").append((int) p.getHealth())
-      .append(", damage taken ").append((int) lost);
-    Map<String, Integer> now = inv(), diff = new TreeMap<>(now);
+    StringBuilder b = new StringBuilder(head).append(" ").append((System.currentTimeMillis() - start) / 1000).append('s');
+    Map<String, Integer> diff = new TreeMap<>(inv());
     startInv.forEach((k, v) -> diff.merge(k, -v, Integer::sum));
-    diff.values().removeIf(v -> v == 0);
-    if (!diff.isEmpty()) b.append(Mod.NL).append("inventory change ").append(diff);
-    if (plan != null && building) b.append(Mod.NL).append("blocks correct ").append(placed()).append("/").append(plan.size()).append(wrong());
-    synchronized (log) { if (!log.isEmpty()) b.append(Mod.NL).append("log: ").append(String.join(" | ", log)); }
+    diff.forEach((k, v) -> { if (v != 0) b.append(v > 0 ? " +" : " ").append(v).append(' ').append(k); });
+    if (plan != null && building) b.append(" blocks ").append(placed()).append('/').append(plan.size()).append(wrong());
+    if (lost >= 4) b.append(" damage ").append((int) lost);
+    String d = World.delta(); if (!d.isEmpty()) b.append(" | ").append(d);
+    if (!head.startsWith("done") && !head.startsWith("running")) synchronized (log) { if (!log.isEmpty()) b.append(Mod.NL).append("log: ").append(String.join(" | ", log)); }
     return b.toString();
   }
 
@@ -267,7 +265,7 @@ final class Auto {
     alert = what; alertAt = t;
     Mod.event("ALERT " + what);
     if (waiter == null) Mod.say("Alert: " + what + ". /cc stop to cancel.");
-    reply(report("ALERT " + what + " (job still running; task stop=true to cancel, empty task to wait)"));
+    reply(report("ALERT " + what + " (still running)"));
   }
 
   static void tick() {
@@ -280,12 +278,8 @@ final class Auto {
     if (hp < lastHp) lost += lastHp - hp;
     lastHp = hp;
     if (p.isDeadOrDying()) alert("player died");
-    else if (hp <= 8) alert("low health");
-    else {
-      var foes = Mod.mc().level.getEntities(p, p.getBoundingBox().inflate(6), e -> e instanceof Enemy && e.isAlive());
-      if (foes.stream().anyMatch(e -> World.id(e).contains("creeper"))) alert("creeper close");
-      else if (foes.size() >= 3) alert("surrounded by " + foes.size() + " hostiles");
-    }
+    else if (!Mod.cfg.defend && !Mod.mc().level.getEntities(p, p.getBoundingBox().inflate(6), e -> e instanceof Enemy && e.isAlive()).isEmpty()) alert("hostiles close and auto-defense is off");
+    else if (hp <= 6) alert("low health");
     var now = inv(); int done = building ? placed() : 0;
     if (p.blockPosition().distSqr(lastPos) > 4 || !now.equals(lastInv) || done != lastPlaced) { progressAt = t; lastPos = p.blockPosition(); lastInv = now; lastPlaced = done; }
     else if (t - progressAt > 60000) { alert("stuck: no progress for 60s"); progressAt = t; }
@@ -294,6 +288,6 @@ final class Auto {
       if (bp.isPaused()) { String found = replace ? null : obstacles(); if (found != null) blocked(found); else alert("build paused: missing materials or unreachable"); }
       else if (!bp.isActive()) finish(done == plan.size() ? "done" : "build ended incomplete");
     }
-    if (waiter != null && t > deadline) reply(report("running (call task with empty run to keep waiting)"));
+    if (waiter != null && t > deadline) reply(report("running"));
   }
 }

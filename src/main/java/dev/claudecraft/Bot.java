@@ -82,11 +82,15 @@ public final class Bot {
     boolean hurt = me().getHealth() < lastHp - 0.4f;
     boolean active = Mod.cfg.enabled && System.currentTimeMillis() - Mod.lastCall < 600000;
     if (active) {
-      if (hurt) { Mod.event("hurt -" + Math.round(lastHp - me().getHealth()) + " hp=" + Math.round(me().getHealth())); dangerCount++; }
+      if (hurt) {
+        dangerCount++;
+        // only what auto-defense cannot handle is worth the AI's attention
+        if (me().getHealth() <= 8 && !threats(8).isEmpty()) Mod.event("danger hp=" + Math.round(me().getHealth()) + " " + World.id(threats(8).get(0)) + " close");
+      }
       if (ticks % 10 == 0) {
         String gm = mc.gameMode.getPlayerMode().getName();
         if (!gm.equals(lastMode)) { if (!lastMode.isEmpty()) Mod.event("gamemode now " + gm); lastMode = gm; }
-        for (Entity e : threats(16)) if (known.add(e.getId())) { Mod.event("mob " + World.id(e) + "#" + e.getId() + " " + Math.round(e.distanceTo(me())) + "m at " + World.rel(e.blockPosition())); if (e.distanceTo(me()) < 8) dangerCount++; }
+        for (Entity e : threats(8)) if (known.add(e.getId())) dangerCount++;
         if (me().isDeadOrDying() && lastHp > 0) Mod.event("you died; act respawn");
       }
     }
@@ -113,7 +117,7 @@ public final class Bot {
       current = null; mining = false; walk(false, false, false);
       results.append(r).append(Mod.NL);
       if (r.startsWith("err")) { queue.clear(); }
-      if (fleeing) { fleeing = false; nextFlee = ticks + 60; Mod.event((r.startsWith("err") ? "flee failed (cornered?), at " : "auto-fled mobs, now at ") + World.rel(me().blockPosition())); }
+      if (fleeing) { fleeing = false; nextFlee = ticks + 60; if (r.startsWith("err")) Mod.event("flee failed (cornered?), at " + World.rel(me().blockPosition())); }
     }
     mc.options.keyShift.setDown(sneak);
   }
@@ -122,7 +126,6 @@ public final class Bot {
     fleeing = true; Inv.close(); deadline = System.currentTimeMillis() + 15000; results.setLength(0);
     Predicate<BlockPos> safe = p -> t.stream().allMatch(e -> p.distToCenterSqr(e.position()) > 256) && Nav.floor(p.below());
     ToDoubleFunction<BlockPos> h = p -> { double m = 1000; for (Entity e : t) m = Math.min(m, Math.sqrt(p.distToCenterSqr(e.position()))); return Math.max(0, 17 - m); };
-    Mod.event("fleeing from " + World.id(t.get(0)));
     queue.add(() -> new Go(safe, h, false, true));
   }
 

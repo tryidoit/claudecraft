@@ -33,9 +33,18 @@ final class Inv {
     return d;
   }
 
-  static String view() {
-    var inv = me().getInventory(); StringBuilder b = new StringBuilder("sel=h" + (inv.getSelectedSlot() + 1) + ":");
-    for (int s = 0; s < 36; s++) if (!inv.getItem(s).isEmpty()) b.append(s < 9 ? " h" + (s + 1) : " i" + s).append(':').append(desc(inv.getItem(s)));
+  static String view(boolean slots) {
+    var inv = me().getInventory(); StringBuilder b = new StringBuilder("sel=h" + (inv.getSelectedSlot() + 1));
+    Map<String, Integer> sum = new LinkedHashMap<>(); int free = 0;
+    for (int s = 0; s < 36; s++) {
+      ItemStack st = inv.getItem(s);
+      if (st.isEmpty()) { free++; continue; }
+      if (slots) { b.append(s < 9 ? " h" + (s + 1) : " i" + s).append(':').append(desc(st)); continue; }
+      ItemStack one = st.copyWithCount(1);
+      sum.merge(desc(one), st.getCount(), Integer::sum);
+    }
+    sum.forEach((k, v) -> b.append(' ').append(k).append(v > 1 ? "*" + v : ""));
+    b.append(" free=").append(free);
     var m = me().inventoryMenu; String[] armor = {"head", "chest", "legs", "feet"};
     for (int s = 0; s < 4; s++) if (m.getSlot(5 + s).hasItem()) b.append(' ').append(armor[s]).append(':').append(desc(m.getSlot(5 + s).getItem()));
     if (m.getSlot(45).hasItem()) b.append(" off:").append(desc(m.getSlot(45).getItem()));
@@ -53,7 +62,14 @@ final class Inv {
         for (var o : mm.getOffers()) b.append(Mod.NL).append("trade ").append(i++).append(": ").append(desc(o.getCostA())).append(o.getCostB().isEmpty() ? "" : "+" + desc(o.getCostB())).append("->").append(desc(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : "");
       }
     }
-    if (sc != null) { List<AbstractWidget> w = widgets(sc); for (int i = 0; i < Math.min(30, w.size()); i++) { String t = w.get(i).getMessage().getString(); if (!t.isEmpty()) b.append(" [").append(i).append(']').append(t).append(w.get(i).active ? "" : "(off)"); } }
+    if (sc != null) {
+      List<AbstractWidget> w = widgets(sc); int shown = 0;
+      for (int i = 0; i < w.size() && shown < 12; i++) {
+        String t = w.get(i).getMessage().getString();
+        if (t.isEmpty() || !w.get(i).active || t.equals("ClaudeCraft")) continue;
+        b.append(" [").append(i).append(']').append(t); shown++;
+      }
+    }
     return b.toString();
   }
   private static List<AbstractWidget> widgets(ContainerEventHandler root) {
