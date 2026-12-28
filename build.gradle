@@ -1,5 +1,5 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
-version = '0.1.0+' + minecraft_version
+version = '0.1.1+' + minecraft_version
 base { archivesName = 'claudecraft' }
 repositories { mavenCentral(); maven { url = "https://maven.terraformersmc.com/" }; maven { url = "https://babbaj.github.io/maven/" }; maven { url = "https://maven.maxhenkel.de/repository/public" } }
 def bari = 'union/libs/baritone-api-fabric-1.20.0.jar'  // no 26.4 build of the movement engine exists yet
