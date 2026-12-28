@@ -4,3 +4,5 @@ dist/
 run/
 *.log
 .DS_Store
+run/
+*.log

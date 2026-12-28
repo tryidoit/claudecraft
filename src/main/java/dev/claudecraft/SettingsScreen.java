@@ -29,9 +29,16 @@ public class SettingsScreen extends Screen {
     button(l, 3, 150, () -> "Play on servers: " + on(c.multiplayer), () -> c.multiplayer = !c.multiplayer);
     button(r, 3, 150, () -> "Commands: " + on(c.commands), () -> c.commands = !c.commands);
     button(l, 4, 150, () -> "View height: +/-" + c.vertical, () -> c.vertical = c.vertical >= 24 ? 4 : c.vertical + 4);
-    button(r, 4, 150, () -> "Done", this::onClose);
-    addRenderableWidget(new StringWidget(l, 24 + 22 * 5 + 4, 308, 12, Component.literal(note), font));
-    addRenderableWidget(new StringWidget(l, 24 + 22 * 5 + 18, 308, 12, Component.literal("Server bots can get you banned. Check the rules."), font));
+    button(r, 4, 150, () -> "Auto-eat: " + on(c.autoEat), () -> c.autoEat = !c.autoEat);
+    button(l, 5, 150, () -> "Fight back in tasks: " + on(c.defend), () -> c.defend = !c.defend);
+    button(r, 5, 150, () -> "Water-bucket saves: " + on(c.mlg), () -> c.mlg = !c.mlg);
+    button(l, 6, 150, () -> "Dodge arrows: " + on(c.dodge), () -> c.dodge = !c.dodge);
+    button(r, 6, 150, () -> "Auto-respawn: " + on(c.respawn), () -> c.respawn = !c.respawn);
+    button(l, 7, 150, () -> "Gather build materials: " + on(c.gather), () -> c.gather = !c.gather);
+    button(r, 7, 150, () -> "Prompting guide", () -> Minecraft.getInstance().gui.setScreen(new GuideScreen(this, false, 0)));
+    button(l, 8, 308, () -> "Done", this::onClose);
+    addRenderableWidget(new StringWidget(l, 24 + 22 * 9 + 2, 308, 12, Component.literal(note), font));
+    addRenderableWidget(new StringWidget(l, 24 + 22 * 9 + 14, 308, 12, Component.literal("Server bots can get you banned. Check the rules."), font));
   }
   @Override public void onClose() { Minecraft.getInstance().gui.setScreen(parent); }
 }

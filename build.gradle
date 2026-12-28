@@ -1,12 +1,15 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
 version = '0.1.0+' + minecraft_version
 base { archivesName = 'claudecraft' }
-repositories { maven { url = 'https://maven.terraformersmc.com/' } }
+repositories { mavenCentral(); maven { url = "https://maven.terraformersmc.com/" }; maven { url = "https://babbaj.github.io/maven/" }; maven { url = "https://maven.maxhenkel.de/repository/public" } }
 dependencies {
   minecraft 'com.mojang:minecraft:' + minecraft_version
   implementation 'net.fabricmc:fabric-loader:0.20.1'
   implementation 'net.fabricmc.fabric-api:fabric-api:' + fabric_api_version
   include 'net.fabricmc.fabric-api:fabric-api:' + fabric_api_version
+  ["com.fasterxml.jackson.core:jackson-core:2.17.2", "com.fasterxml.jackson.core:jackson-annotations:2.17.2", "com.fasterxml.jackson.core:jackson-databind:2.17.2", "dev.babbaj:nether-pathfinder:1.5", "net.sf.py4j:py4j:0.10.9.7"].each { implementation it; include it }
+  compileOnly "de.maxhenkel.voicechat:voicechat-api:2.6.0"
+  compileOnly files("union/libs/baritone-api-fabric-1.20.0.jar")
   compileOnly('com.terraformersmc:modmenu:' + modmenu_version) { transitive = false }
 }
 processResources { def v = project.version; def mc = project.minecraft_version; inputs.property 'v', v
@@ -15,3 +18,13 @@ tasks.withType(JavaCompile).configureEach { options.release = 25 }
 
 sourceSets.main.java.srcDir 'src/v' + minecraft_version.tokenize('.').take(2).join('.') + '/java'
 
+
+sourceSets.main.java.srcDirs "union/src/main/java", "union/tungsten/src/main/java"
+sourceSets.main.resources.srcDirs "union/src/main/resources", "union/tungsten/src/main/resources"
+processResources {
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  from("union/libs/baritone-api-fabric-1.20.0.jar") { into "META-INF/jars" }
+  from("union/LICENSE") { into "META-INF"; rename { "LICENSE-GPL-3.0.txt" } }
+  from("union/THIRD_PARTY_NOTICES.md") { into "META-INF" }
+  from("union/third_party_licenses") { into "META-INF/licenses" }
+}

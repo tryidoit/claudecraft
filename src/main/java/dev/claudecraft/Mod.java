@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class Mod implements ClientModInitializer {
-  public static final class Cfg { public boolean enabled = true, multiplayer = false, flee = true, commands = true; public int vertical = 8, port = 25599; public String token; }
+  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, commands = true; public int vertical = 8, port = 25599; public String token; }
   static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   static final String NL = String.valueOf((char)10);
   public static Cfg cfg = new Cfg();
@@ -48,15 +48,17 @@ public class Mod implements ClientModInitializer {
     if (cfg.token == null) cfg.token = UUID.randomUUID().toString();
     save();
     panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.claudecraft.stop", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(ClientCommands.literal("claudecraft").executes(c -> { openMenu = true; return 1; })));
+    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(ClientCommands.literal("claudecraft").executes(c -> { openMenu = true; return 1; })
+      .then(ClientCommands.literal("task").then(ClientCommands.argument("run", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> { String run = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "run"); mc().execute(() -> Auto.task(run, false, Mod::say)); return 1; })))
+      .then(ClientCommands.literal("stop").executes(c -> { mc().execute(() -> { Auto.stop("stopped by player"); Bot.stop("stopped by player"); }); return 1; }))));
     ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (!Files.exists(Setup.bridge())) hint = true; });
     ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay && !msg.getString().startsWith("[ClaudeCraft]")) event("msg " + msg.getString()); });
     ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> event("chat " + msg.getString()));
     ClientTickEvents.END_CLIENT_TICK.register(client -> {
-      while (panic.consumeClick()) { cfg.enabled = !cfg.enabled; Bot.stop("stopped by player"); save(); say(cfg.enabled ? "Claude enabled" : "Claude stopped. Press again to allow."); }
+      while (panic.consumeClick()) { cfg.enabled = !cfg.enabled; Bot.stop("stopped by player"); Auto.stop("stopped by player"); save(); say(cfg.enabled ? "Claude enabled" : "Claude stopped. Press again to allow."); }
       if (openMenu) { openMenu = false; client.gui.setScreen(new SettingsScreen(null)); }
       if (hint && client.player != null) { hint = false; say("Type /claudecraft to connect Claude."); }
-      Bot.tick();
+      if (Auto.active()) Auto.tick(); else Bot.tick();
     });
     Thread t = new Thread(this::serve, "claudecraft-server"); t.setDaemon(true); t.start();
   }
@@ -102,6 +104,7 @@ public class Mod implements ClientModInitializer {
       if (mc().gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) mc().gui.setScreen(null);
       World.anchor();
       String pre = fresh && !tool.equals("status") ? World.status() + memory() + NL : "";
+      if (Auto.active() && (tool.equals("go") || tool.equals("act") || tool.equals("key"))) Auto.stop("replaced by " + tool);
       switch (tool) {
         case "status" -> f.complete(text(World.status() + memory() + drain()));
         case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
@@ -112,6 +115,8 @@ public class Mod implements ClientModInitializer {
         case "key" -> Bot.key(str(a, "q", ""), str(a, "run", null), num(a, "hold", 1), r -> f.complete(text(pre + r + drain())));
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
         case "mem" -> f.complete(text(pre + mem(a)));
+        case "task" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
+        case "build" -> Auto.build(str(a, "origin", ""), str(a, "palette", ""), str(a, "blocks", ""), r -> f.complete(text(pre + r + drain())));
         default -> f.complete(text("unknown tool"));
       }
     } catch (Exception e) { e.printStackTrace(); f.complete(text("error: " + e.getMessage() + drain())); }
