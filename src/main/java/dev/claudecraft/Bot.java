@@ -37,6 +37,8 @@ public final class Bot {
   private static int dangerCount = 0, nextFlee;
 
   static LocalPlayer me() { return Mod.mc().player; }
+  static boolean fleeing() { return fleeing; }
+  static boolean idle() { return current == null && queue.isEmpty() && done == null; }
 
   private static void start(Consumer<String> cb) {
     if (current != null || !queue.isEmpty()) stop("replaced by new request");
@@ -99,7 +101,7 @@ public final class Bot {
     if (me().isDeadOrDying() && current != null) { stop("you died"); return; }
 
     if (hurt && Mod.cfg.flee && !fleeing && done != null && current != null && !(current instanceof Attack) && !threats(5).isEmpty()) stop("interrupted: mob attacking");
-    if (current == null && queue.isEmpty() && done == null && active && Mod.cfg.flee && !me().isDeadOrDying() && ticks >= nextFlee && ticks % 5 == 0 && !mc.options.keyUp.isDown()) {
+    if (current == null && queue.isEmpty() && done == null && active && !Auto.active() && Mod.cfg.flee && !me().isDeadOrDying() && ticks >= nextFlee && ticks % 5 == 0 && !mc.options.keyUp.isDown()) {
       List<Entity> t = threats(6);
       if (!t.isEmpty()) flee(t);
     }

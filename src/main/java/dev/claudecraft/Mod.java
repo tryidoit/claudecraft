@@ -73,7 +73,8 @@ public class Mod implements ClientModInitializer {
       if (hint && client.player != null) { hint = false; say("Type /claudecraft to connect Claude."); }
       if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
       Backup.tick();
-      if (Auto.active()) Auto.tick(); else Bot.tick();
+      if (Auto.active()) Auto.tick(); else rules(client);
+      Bot.tick();
     });
     Thread t = new Thread(this::serve, "claudecraft-server"); t.setDaemon(true); t.start();
   }
@@ -115,27 +116,21 @@ public class Mod implements ClientModInitializer {
       if (!cfg.enabled) { f.complete(text("The player has stopped Claude (stop key or settings). Wait for them.")); return; }
       if (mc().player == null || mc().level == null) { f.complete(text("Not in a world.")); return; }
       if (!mc().hasSingleplayerServer() && !cfg.multiplayer) { f.complete(text("Multiplayer is off. The player can allow it in Mod Menu > ClaudeCraft.")); return; }
-      boolean changes = tool.equals("act") || tool.equals("go") || tool.equals("key") || tool.equals("build") || tool.equals("task") && !str(a, "run", "").isBlank() && !(a.has("stop") && a.get("stop").getAsBoolean());
+      boolean changes = !a.has("help") && (tool.equals("do") && !str(a, "run", "").isBlank() || tool.equals("edit"));
       if (changes && Backup.needed()) { Backup.make(err -> { if (f.isDone()) return; if (err == null) dispatch(tool, a, fresh, f); else f.complete(text("err no world backup, so nothing was done: " + err)); }); return; }
       if (focus == null) focus = mc().options.pauseOnLostFocus;
       mc().options.pauseOnLostFocus = false;
       if (mc().gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) mc().gui.setScreen(null);
       World.anchor();
       String pre = fresh && !tool.equals("status") ? World.status() + memory() + NL : "";
-      if (Auto.active() && (tool.equals("go") || tool.equals("act") || tool.equals("key"))) Auto.stop("replaced by " + tool);
-      if (changes && !tool.equals("build") && !tool.equals("task")) Backup.hold(false);
+      if (a.has("help")) { f.complete(text(Tools.help(str(a, "help", "")))); return; }
       switch (tool) {
-        case "status" -> f.complete(text(World.status() + memory() + drain()));
+        case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" : "") + drain()));
         case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
         case "find" -> f.complete(text(pre + World.find(str(a, "q", ""), num(a, "n", 8)) + drain()));
         case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));
-        case "go" -> Bot.go(str(a, "to", ""), str(a, "mode", "auto"), a.has("dig") && a.get("dig").getAsBoolean(), num(a, "near", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + changed() + drain())); });
-        case "act" -> Bot.act(str(a, "do", ""), r -> { Backup.releaseSoon(); f.complete(text(pre + r + changed() + drain())); });
-        case "key" -> Bot.key(str(a, "q", ""), str(a, "run", null), num(a, "hold", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + drain())); });
+        case "do" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
-        case "mem" -> f.complete(text(pre + mem(a)));
-        case "task" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
-        case "build" -> Auto.build(str(a, "origin", ""), str(a, "palette", ""), str(a, "blocks", ""), a.has("fast") && a.get("fast").getAsBoolean(), a.has("replace") && a.get("replace").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
         default -> f.complete(text("unknown tool"));
       }
     } catch (Exception e) { e.printStackTrace(); f.complete(text("error: " + e.getMessage() + drain())); }
@@ -156,23 +151,41 @@ public class Mod implements ClientModInitializer {
     StringBuilder b = new StringBuilder(NL + "memory:");
     for (var e : m.entrySet()) {
       JsonObject v = e.getValue().getAsJsonObject();
+      if (e.getKey().startsWith("_")) { if (v.size() > 0) b.append(NL).append(e.getKey().substring(1)).append(": ").append(String.join(" ", v.keySet())); continue; }
       b.append(NL).append(e.getKey());
       if (v.has("x")) b.append(" @").append(v.get("x").getAsInt() - World.ox).append(',').append(v.get("y").getAsInt()).append(',').append(v.get("z").getAsInt() - World.oz).append(' ').append(v.get("dim").getAsString());
       if (v.has("note")) b.append(" ").append(v.get("note").getAsString());
     }
     return b.toString();
   }
-  static String mem(JsonObject a) throws IOException {
-    JsonObject m = memLoad();
-    if (a.has("del")) m.remove(a.get("del").getAsString());
-    else if (a.has("save")) {
-      JsonObject v = new JsonObject();
-      if (a.has("note")) v.add("note", a.get("note"));
-      if (a.has("at")) { var p = World.pos(a.get("at").getAsString()); v.addProperty("x", p.getX()); v.addProperty("y", p.getY()); v.addProperty("z", p.getZ()); v.addProperty("dim", World.dim()); }
-      m.add(a.get("save").getAsString(), v);
-    } else return m.size() == 0 ? "no memory" : memory().trim();
+  /** stores value under name (null deletes), at the top level or inside a group such as _rules */
+  static void memPut(String group, String name, JsonObject value) throws IOException {
+    JsonObject m = memLoad(), in = m;
+    if (group != null) { if (!m.has(group)) m.add(group, new JsonObject()); in = m.getAsJsonObject(group); }
+    if (value == null) in.remove(name); else in.add(name, value);
     Files.createDirectories(memFile().getParent());
     Files.writeString(memFile(), GSON.toJson(m));
-    return "ok";
+  }
+  static String memGroup(String group) {
+    JsonObject g = memLoad().getAsJsonObject(group);
+    if (g == null || g.size() == 0) return "none";
+    StringBuilder b = new StringBuilder();
+    for (var e : g.entrySet()) {
+      var v = e.getValue().getAsJsonObject();
+      b.append(e.getKey()).append(v.has("when") ? " when " + v.get("when").getAsString() : v.has("args") ? " " + v.get("args").getAsString() : "").append(" {").append(v.has("do") ? v.get("do").getAsString() : "").append("} ");
+    }
+    return b.toString().trim();
+  }
+  private static int idleTicks;
+  private static Jobs ruleHost;
+  /** standing rules run while nothing else does, with or without an AI connected */
+  static void rules(Minecraft client) {
+    if (++idleTicks % 40 != 0 || !cfg.enabled || client.player == null || client.level == null || client.gui.screen() != null) return;
+    if (!Bot.idle() || !client.hasSingleplayerServer() && !cfg.multiplayer || !memLoad().has("_rules")) return;
+    World.anchor();
+    if (ruleHost == null) ruleHost = new Jobs();
+    if (Backup.needed()) { Backup.make(err -> {}); return; }
+    String body = ruleHost.pending();
+    if (body != null) Auto.start(body, "rule", null);
   }
 }
