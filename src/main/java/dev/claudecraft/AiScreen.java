@@ -17,7 +17,7 @@ public class AiScreen extends Screen {
   private EditBox box(int y, String label, String value) {
     text(y, label);
     EditBox e = new EditBox(font, width / 2 - 154, y + 11, 308, 18, Component.literal(label));
-    e.setMaxLength(300); e.setValue(value); return addRenderableWidget(e);
+    e.setMaxLength(4000); e.setValue(value); return addRenderableWidget(e);
   }
 
   @Override protected void init() {
@@ -25,9 +25,9 @@ public class AiScreen extends Screen {
     text(8, "OPTIONAL EXTRA. This is NOT the full ClaudeCraft experience.");
     text(19, "It only turns plain English into simple commands. No builds.");
     text(30, "For the full mod, use Claude through Connect Claude Desktop.");
-    key = box(44, c.key.isBlank() ? "Your API key (billed to you)" : "API key saved. Leave empty to keep it.", "");
+    key = box(44, c.key.isBlank() ? "API key, any provider (local servers may need none)" : "API key saved. Leave empty to keep it.", "");
     model = box(77, "Model", c.model);
-    url = box(110, "API address (Anthropic, or OpenAI-compatible chat completions)", c.url);
+    url = box(110, "API address (Anthropic or OpenAI-compatible; base URL is fine)", c.url);
     int l = width / 2 - 154;
     addRenderableWidget(Button.builder(Component.literal("Save"), b -> {
       var n = Helper.load();

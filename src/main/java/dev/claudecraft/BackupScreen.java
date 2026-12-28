@@ -16,7 +16,7 @@ public class BackupScreen extends Screen {
   private String note, armed = "";
   private int page;
 
-  BackupScreen(Screen parent) { this(parent, "Saved before the AI takes over. The newest 5 per world are kept."); }
+  BackupScreen(Screen parent) { this(parent, "Kept per world: 5 newest backups and 5 (undo) copies."); }
   private BackupScreen(Screen parent, String note) { super(Component.literal("ClaudeCraft world backups")); this.parent = parent; this.note = note; }
 
   private void button(int x, int y, int w, String id, String label, Runnable action) {

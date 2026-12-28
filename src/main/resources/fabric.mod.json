@@ -1,3 +1,3 @@
 {"schemaVersion":1,"id":"claudecraft","version":"${version}","name":"ClaudeCraft","description":"Let Claude play through a local MCP connection.","environment":"client",
-"entrypoints":{"main":["adris.altoclef.AltoClef"],"client":["kaptainwutax.tungsten.TungstenMod","dev.claudecraft.Mod"],"modmenu":["dev.claudecraft.Menu"]},"mixins":["claudecraft.mixins.json","altoclef.mixins.json","tungsten.mixins.json"],"jars":[{"file":"META-INF/jars/baritone-api-fabric-1.20.0.jar"}],"license":"GPL-3.0-only","provides":["altoclef","tungsten"],
+"entrypoints":{"main":["adris.altoclef.AltoClef"],"client":["kaptainwutax.tungsten.TungstenMod","dev.claudecraft.Mod"],"modmenu":["dev.claudecraft.Menu"]},"mixins":["claudecraft.mixins.json","altoclef.mixins.json","tungsten.mixins.json"],"jars":[{"file":"META-INF/jars/${bari}"}],"license":"GPL-3.0-only","provides":["altoclef","tungsten"],
 "depends":{"fabricloader":">=0.20","minecraft":"~${mc}","fabric-api":"*"},"suggests":{"modmenu":"*"}}

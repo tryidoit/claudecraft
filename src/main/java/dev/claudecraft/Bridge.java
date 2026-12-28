@@ -20,7 +20,7 @@ public final class Bridge {
         String method = m.get("method").getAsString();
         if (method.equals("initialize")) {
           fresh = true;
-          res = JsonParser.parseString("{'capabilities':{'tools':{}},'serverInfo':{'name':'claudecraft','version':'0.1.0'}}".replace((char)39,(char)34)).getAsJsonObject();
+          res = JsonParser.parseString("{'capabilities':{'tools':{}},'serverInfo':{'name':'claudecraft','version':'0.1.2'}}".replace((char)39,(char)34)).getAsJsonObject();
           res.addProperty("protocolVersion", m.getAsJsonObject("params").get("protocolVersion").getAsString());
           res.addProperty("instructions", Tools.HELP);
         } else if (method.equals("tools/list")) res.add("tools", JsonParser.parseString(Tools.list()));

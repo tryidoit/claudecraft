@@ -26,6 +26,11 @@ be able to substitute a modified library: Fabric Loader does that natively — i
 a mod id and prefers the best match, so dropping your own Baritone into `mods/` **replaces** this nested
 copy rather than conflicting with it. Baritone's full corresponding source is upstream at the URL above.
 
+The Minecraft 26.4 jar instead nests `baritone-api-fabric-1.21.0.jar`, which this project compiled from
+upstream Baritone plus its pull request https://github.com/cabaletta/baritone/pull/5222 (26.4 port by
+MMZaini and stack1245), code unchanged, at commit b035e1e423c8ae877b723d67aa46e6cd5e6599cc (only the mod name, version and bundled
+nether-pathfinder in its metadata follow the 26.3 copy).
+
 Copyright notices for the above remain with their respective authors. Apache-2.0 requires that its
 NOTICE contents be preserved; none of the bundled Jackson artifacts ship a separate `NOTICE` file, so
 this table stands as the notice.

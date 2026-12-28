@@ -457,8 +457,7 @@ public final class Bot {
         String line = rest.startsWith("/") ? rest.substring(1) : rest;
         String name = line.split(" ")[0].toLowerCase(java.util.Locale.ROOT).replace("minecraft:", "");
         if (name.equals("cc") || name.equals("claudecraft")) return once(() -> "err ClaudeCraft commands are for the player only");
-        if (!me().getAbilities().instabuild && !SURVIVAL_COMMANDS.contains(name)) return once(() -> "err /" + name + " is blocked outside creative. Only if the player wants creative, use cmd gamemode creative first");
-        if (!me().getAbilities().instabuild && name.equals("gamemode") && line.contains("spectator")) return once(() -> "err spectator is not allowed from survival");
+        if (!me().getAbilities().instabuild && !SURVIVAL_COMMANDS.contains(name)) return once(() -> "err /" + name + " is blocked outside creative. Only if the user asked for it: cmd gamemode creative, run it, then switch back");
         return after(() -> me().connection.sendCommand(line), 10, () -> "ok sent");
       }
       case "wait" -> {

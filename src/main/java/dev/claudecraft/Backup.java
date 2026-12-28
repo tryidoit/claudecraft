@@ -87,11 +87,14 @@ final class Backup {
     return out;
   }
 
+  /** Keeps the newest backups and, counted separately, the newest (undo) copies of one world. */
   private static void prune(String name) throws IOException {
-    int auto = 0;
+    int auto = 0, undo = 0;
     for (Path p : list()) {
-      if (!p.getParent().getFileName().toString().equals(name) || p.getFileName().toString().endsWith("_before-revert")) continue;
-      if (++auto > KEEP) delete(p);
+      if (!p.getParent().getFileName().toString().equals(name)) continue;
+      if ((p.getFileName().toString().endsWith("_before-revert") ? ++undo : ++auto) <= KEEP) continue;
+      Files.delete(p.resolve("complete"));  // first, so a half-deleted copy is never offered
+      delete(p);
     }
   }
 
@@ -113,6 +116,7 @@ final class Backup {
       copy(backup.resolve("world"), live);
       forget();
       Files.deleteIfExists(backup.getParent().resolve("pending-inventory.txt"));
+      try { prune(name); } catch (IOException e) { e.printStackTrace(); }  // after the copy: the source may be the oldest one
       return "Reverted " + name;
     } catch (Exception e) {
       e.printStackTrace();

@@ -1,8 +1,10 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
-version = '0.1.1+' + minecraft_version
+version = '0.1.2+' + minecraft_version
 base { archivesName = 'claudecraft' }
 repositories { mavenCentral(); maven { url = "https://maven.terraformersmc.com/" }; maven { url = "https://babbaj.github.io/maven/" }; maven { url = "https://maven.maxhenkel.de/repository/public" } }
-def bari = 'union/libs/baritone-api-fabric-1.20.0.jar'  // no 26.4 build of the movement engine exists yet
+// movement engine: official release for 26.3; official source plus its open 26.4 pull request for 26.4 (see union/THIRD_PARTY_NOTICES.md)
+def bariJar = 'baritone-api-fabric-' + (minecraft_version.startsWith('26.4') ? '1.21.0' : '1.20.0') + '.jar'
+def bari = 'union/libs/' + bariJar
 dependencies {
   minecraft 'com.mojang:minecraft:' + minecraft_version
   implementation 'net.fabricmc:fabric-loader:0.20.1'
@@ -13,8 +15,8 @@ dependencies {
   compileOnly files(bari)
   compileOnly('com.terraformersmc:modmenu:' + modmenu_version) { transitive = false }
 }
-processResources { def v = project.version; def mc = project.minecraft_version; inputs.property 'v', v
-  filesMatching('fabric.mod.json') { expand 'version': v, 'mc': mc.tokenize('.').take(2).join('.') } }
+processResources { def v = project.version; def mc = project.minecraft_version; inputs.property 'v', v; inputs.property 'bari', bariJar
+  filesMatching('fabric.mod.json') { expand 'version': v, 'mc': mc.tokenize('.').take(2).join('.'), 'bari': bariJar } }
 tasks.withType(JavaCompile).configureEach { options.release = 25 }
 
 sourceSets.main.java.srcDir 'src/v' + minecraft_version.tokenize('.').take(2).join('.') + '/java'
@@ -24,7 +26,7 @@ sourceSets.main.java.srcDirs "union/src/main/java", "union/tungsten/src/main/jav
 sourceSets.main.resources.srcDirs "union/src/main/resources", "union/tungsten/src/main/resources"
 processResources {
   duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-  from(bari) { into "META-INF/jars"; rename { "baritone-api-fabric-1.20.0.jar" } }
+  from(bari) { into "META-INF/jars"; rename { bariJar } }
   from("union/LICENSE") { into "META-INF"; rename { "LICENSE-GPL-3.0.txt" } }
   from("union/THIRD_PARTY_NOTICES.md") { into "META-INF" }
   from("union/third_party_licenses") { into "META-INF/licenses" }
