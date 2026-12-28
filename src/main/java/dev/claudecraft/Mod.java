@@ -41,6 +41,7 @@ public class Mod implements ClientModInitializer {
     String s = NL + "!" + String.join(NL + "!", events); events.clear(); return s;
   }
   public static void save() { try { Files.writeString(CFG, GSON.toJson(cfg)); } catch (IOException e) { e.printStackTrace(); } }
+  private static Boolean focus;
   static void say(String s) { if (mc().player != null) mc().player.sendSystemMessage(Component.literal("[ClaudeCraft] " + s)); }
 
   @Override public void onInitializeClient() {
@@ -50,6 +51,12 @@ public class Mod implements ClientModInitializer {
     panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.claudecraft.stop", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
     Brand.quietStartup();
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> Commands.register(dispatcher));
+    ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { Backup.leave(); Backup.forget(); if (focus != null) { client.options.pauseOnLostFocus = focus; focus = null; } }));
+    net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+      if (screen instanceof net.minecraft.client.gui.screens.options.OptionsScreen)
+        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(net.minecraft.client.gui.components.Button.builder(Component.literal("ClaudeCraft"), b -> client.gui.setScreen(new SettingsScreen(screen))).bounds(4, 4, 80, 20).build());
+    });
+    ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(Inventories::resume));
     ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (!Files.exists(Setup.bridge())) hint = true; });
     ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay && !msg.getString().startsWith("[ClaudeCraft]")) event("msg " + msg.getString()); });
     ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> event("chat " + msg.getString()));
@@ -59,6 +66,8 @@ public class Mod implements ClientModInitializer {
       if (openAi) { openAi = false; client.gui.setScreen(new AiScreen(null)); }
       if (openMenu) { openMenu = false; client.gui.setScreen(new SettingsScreen(null)); }
       if (hint && client.player != null) { hint = false; say("Type /claudecraft to connect Claude."); }
+      if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
+      Backup.tick();
       if (Auto.active()) Auto.tick(); else Bot.tick();
     });
     Thread t = new Thread(this::serve, "claudecraft-server"); t.setDaemon(true); t.start();
@@ -101,19 +110,23 @@ public class Mod implements ClientModInitializer {
       if (!cfg.enabled) { f.complete(text("The player has stopped Claude (stop key or settings). Wait for them.")); return; }
       if (mc().player == null || mc().level == null) { f.complete(text("Not in a world.")); return; }
       if (!mc().hasSingleplayerServer() && !cfg.multiplayer) { f.complete(text("Multiplayer is off. The player can allow it in Mod Menu > ClaudeCraft.")); return; }
+      boolean changes = tool.equals("act") || tool.equals("go") || tool.equals("key") || tool.equals("build") || tool.equals("task") && !str(a, "run", "").isBlank() && !(a.has("stop") && a.get("stop").getAsBoolean());
+      if (changes && Backup.needed()) { Backup.make(err -> { if (f.isDone()) return; if (err == null) dispatch(tool, a, fresh, f); else f.complete(text("err no world backup, so nothing was done: " + err)); }); return; }
+      if (focus == null) focus = mc().options.pauseOnLostFocus;
       mc().options.pauseOnLostFocus = false;
       if (mc().gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) mc().gui.setScreen(null);
       World.anchor();
       String pre = fresh && !tool.equals("status") ? World.status() + memory() + NL : "";
       if (Auto.active() && (tool.equals("go") || tool.equals("act") || tool.equals("key"))) Auto.stop("replaced by " + tool);
+      if (changes && !tool.equals("build") && !tool.equals("task")) Backup.hold(false);
       switch (tool) {
         case "status" -> f.complete(text(World.status() + memory() + drain()));
         case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
         case "find" -> f.complete(text(pre + World.find(str(a, "q", ""), num(a, "n", 8)) + drain()));
         case "inv" -> f.complete(text(pre + Inv.view() + drain()));
-        case "go" -> Bot.go(str(a, "to", ""), str(a, "mode", "auto"), a.has("dig") && a.get("dig").getAsBoolean(), num(a, "near", 1), r -> f.complete(text(pre + r + NL + World.brief() + drain())));
-        case "act" -> Bot.act(str(a, "do", ""), r -> f.complete(text(pre + r + NL + World.brief() + drain())));
-        case "key" -> Bot.key(str(a, "q", ""), str(a, "run", null), num(a, "hold", 1), r -> f.complete(text(pre + r + drain())));
+        case "go" -> Bot.go(str(a, "to", ""), str(a, "mode", "auto"), a.has("dig") && a.get("dig").getAsBoolean(), num(a, "near", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + NL + World.brief() + drain())); });
+        case "act" -> Bot.act(str(a, "do", ""), r -> { Backup.releaseSoon(); f.complete(text(pre + r + NL + World.brief() + drain())); });
+        case "key" -> Bot.key(str(a, "q", ""), str(a, "run", null), num(a, "hold", 1), r -> { Backup.releaseSoon(); f.complete(text(pre + r + drain())); });
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
         case "mem" -> f.complete(text(pre + mem(a)));
         case "task" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));

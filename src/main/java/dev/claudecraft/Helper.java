@@ -57,7 +57,8 @@ final class Helper {
     for (String s : parts) good &= ALLOWED.contains(s.trim().split(" ")[0]);
     if (!good) { Mod.say("The simple helper cannot do that. Try /cc help, or ask full Claude through the desktop app."); return; }
     if (cmd.equals("stop")) { Auto.stop("stopped by player"); return; }
-    Mod.say("Running: " + cmd);
-    Auto.task(cmd, false, null);
+    String run = cmd;
+    Runnable go = () -> { if (Mod.mc().player == null || !Mod.cfg.enabled) return; Mod.say("Running: " + run); Auto.task(run, false, null); };
+    if (Backup.needed()) Backup.make(failed -> { if (failed == null) go.run(); }); else go.run();
   }
 }

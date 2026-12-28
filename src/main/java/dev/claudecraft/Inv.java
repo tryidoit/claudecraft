@@ -160,20 +160,24 @@ final class Inv {
     };
   }
 
+  private static boolean ours(Screen sc) { return sc.getClass().getPackageName().startsWith("dev.claudecraft"); }
   static void press(String target) {
     Screen sc = Mod.mc().gui.screen(); lastPress = "err no screen"; if (sc == null) return;
+    if (ours(sc)) { lastPress = "err ClaudeCraft screens are for the player only"; return; }
     List<AbstractWidget> w = widgets(sc); AbstractWidget hit = null;
     for (int i = 0; i < w.size(); i++) if (String.valueOf(i).equals(target) || (hit == null && w.get(i).getMessage().getString().equalsIgnoreCase(target))) { hit = w.get(i); if (String.valueOf(i).equals(target)) break; }
     if (hit == null) { lastPress = "err no such button"; return; }
-    sc.mouseClicked(new MouseButtonEvent(hit.getX() + hit.getWidth() / 2.0, hit.getY() + hit.getHeight() / 2.0, new MouseButtonInfo(0, 0)), false);
+    sc.mouseClicked(new MouseButtonEvent(hit.getX() + hit.getWidth() / 2.0, hit.getY() + hit.getHeight() / 2.0, new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
     lastPress = "ok";
   }
   static String type(String s) {
     Screen sc = Mod.mc().gui.screen(); if (sc == null) return "err no screen";
+    if (sc instanceof net.minecraft.client.gui.screens.ChatScreen) return "err use chat or cmd";
+    if (ours(sc)) return "err ClaudeCraft screens are for the player only";
     s.codePoints().forEach(c -> sc.charTyped(new CharacterEvent(c)));
     return "ok";
   }
-  static void enter() { Screen sc = Mod.mc().gui.screen(); if (sc != null) sc.keyPressed(Compat.enterKey()); }
+  static void enter() { Screen sc = Mod.mc().gui.screen(); if (sc instanceof net.minecraft.client.gui.screens.ChatScreen || sc != null && ours(sc)) close(); else if (sc != null) sc.keyPressed(Compat.enterKey()); }
   static void trade(int i) {
     if (!(me().containerMenu instanceof MerchantMenu m) || i < 0 || i >= m.getOffers().size()) { lastPress = "err no such trade"; return; }
     m.setSelectionHint(i); m.tryMoveItems(i);

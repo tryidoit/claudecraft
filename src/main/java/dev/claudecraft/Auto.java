@@ -73,6 +73,7 @@ final class Auto {
     if (cmd.isBlank()) { if (active) await(cb); else cb.accept(lastReport); return; }
     if (active) stop("replaced");
     Bot.stop("task started");
+    if (Mod.mc().player.getAbilities().instabuild) Backup.hold(false);
     AltoClef b = bot(); begin(cmd); if (cb != null) await(cb);
     exec(cmd, () -> finish("done"));
   }
@@ -124,6 +125,7 @@ final class Auto {
       if (!e.getValue().isAir() && !Mod.mc().level.getBlockState(e.getKey()).equals(e.getValue()))
         need.merge(BuiltInRegistries.ITEM.getKey(e.getValue().getBlock().asItem()).getPath(), 1, Integer::sum);
     var p = Mod.mc().player;
+    if (p.getAbilities().instabuild) Backup.hold(true);
     if (fast) {
       if (!p.getAbilities().instabuild || !Mod.mc().hasSingleplayerServer()) { finish("err fast build needs creative singleplayer"); return; }
       building = true; turbo = true; min = BlockPos.ZERO; lastPlaced = placed(); Turbo.start(plan, replace); return;
@@ -246,14 +248,14 @@ final class Auto {
 
   private static void finish(String head) {
     if (!active) return;
-    Turbo.stop(); lastReport = report(head); active = false; building = false; plan = null; run++;
+    Turbo.stop(); Backup.releaseSoon(); lastReport = report(head); active = false; building = false; plan = null; run++;
     Mod.event("job " + head + ": " + name);
     if (waiter != null) reply(lastReport); else if (!head.startsWith("err blocked")) Mod.say(head + ": " + name);
   }
 
   static void stop(String why) {
     if (!active) return;
-    Turbo.stop(); lastReport = report(why); active = false; building = false; plan = null; run++;
+    Turbo.stop(); Backup.releaseSoon(); lastReport = report(why); active = false; building = false; plan = null; run++;
     AltoClef.getInstance().cancelUserTask();
     BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
     reply(lastReport);

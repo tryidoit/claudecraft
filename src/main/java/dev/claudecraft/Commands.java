@@ -34,6 +34,12 @@ final class Commands {
         root.then(node);
       }
       root.then(ClientCommands.literal("stop").executes(c -> { Mod.mc().execute(() -> { Auto.stop("stopped by player"); Bot.stop("stopped by player"); Mod.say("Stopped."); }); return 1; }));
+      root.then(ClientCommands.literal("inventory").executes(c -> { Mod.mc().execute(() -> Inventories.list(0)); return 1; })
+        .then(ClientCommands.literal("page").then(ClientCommands.argument("n", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+          .executes(c -> { int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "n"); Mod.mc().execute(() -> Inventories.list(n - 1)); return 1; })))
+        .then(ClientCommands.literal("restore").then(ClientCommands.argument("id", StringArgumentType.word())
+          .executes(c -> { String id = StringArgumentType.getString(c, "id"); Mod.mc().execute(() -> Inventories.restore(id)); return 1; })))
+        .then(ClientCommands.literal("keep").executes(c -> { Mod.mc().execute(() -> Mod.say("Kept. The old one stays in /cc inventory.")); return 1; })));
       root.then(ClientCommands.literal("help").executes(c -> { help(); return 1; }));
       root.then(ClientCommands.literal("key").executes(c -> { Mod.openAi = true; return 1; }));
       root.then(ClientCommands.literal("ai").then(ClientCommands.argument("request", StringArgumentType.greedyString())
@@ -44,8 +50,10 @@ final class Commands {
 
   private static int run(String cmd) {
     Mod.mc().execute(() -> {
+      if (Mod.mc().player == null) return;
       if (!Mod.cfg.enabled) { Mod.say("Stopped with K. Press K again to allow actions."); return; }
       if (!Mod.mc().hasSingleplayerServer() && !Mod.cfg.multiplayer) { Mod.say("Turn on Play on servers in /cc settings first."); return; }
+      if (Backup.needed()) { Backup.make(err -> { if (err == null) run(cmd); }); return; }
       Mod.say("Running: " + cmd);
       Auto.task(cmd, false, null);
     });
@@ -54,6 +62,7 @@ final class Commands {
 
   static void help() {
     for (String[] e : LIST) Mod.say("/cc " + e[0] + " " + e[2] + " - " + e[3]);
+    Mod.say("/cc inventory - past inventories from before creative AI work");
     Mod.say("/cc stop, or press K. /cc ai <plain English> (simple helper, set up with /cc key).");
   }
 }

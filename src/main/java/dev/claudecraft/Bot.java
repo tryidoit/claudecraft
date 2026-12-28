@@ -399,6 +399,7 @@ public final class Bot {
     });
   }
 
+  private static final Set<String> SURVIVAL_COMMANDS = Set.of("gamemode", "msg", "tell", "w", "me", "say", "teammsg", "tm", "trigger", "help", "list");
   private static final Set<String> KEEP_SCREEN = Set.of("craft", "mv", "shift", "drop", "gui", "press", "type", "enter", "trade", "button", "close", "cmd", "chat", "wait", "respawn", "sneak", "sprint");
   static void act(String script, Consumer<String> cb) {
     start(cb);
@@ -413,6 +414,7 @@ public final class Bot {
 
   private static Task parse(String[] a, String rest) {
     var mc = Mod.mc(); var gm = mc.gameMode;
+    if (me().getAbilities().instabuild) Backup.hold(false);
     switch (a[0]) {
       case "mine" -> { BlockPos p = World.pos(a[1]); return new Area(p, a.length > 2 ? World.pos(a[2]) : p, null); }
       case "place" -> { BlockPos p = World.pos(a[2]); return new Area(p, a.length > 3 ? World.pos(a[3]) : p, a[1]); }
@@ -452,7 +454,12 @@ public final class Bot {
       case "chat" -> { return once(() -> { if (rest.startsWith("/")) return "err use cmd"; me().connection.sendChat(rest); return "ok"; }); }
       case "cmd" -> {
         if (!Mod.cfg.commands) return once(() -> "err commands disabled by player");
-        return after(() -> me().connection.sendCommand(rest.startsWith("/") ? rest.substring(1) : rest), 10, () -> "ok sent");
+        String line = rest.startsWith("/") ? rest.substring(1) : rest;
+        String name = line.split(" ")[0].toLowerCase(java.util.Locale.ROOT).replace("minecraft:", "");
+        if (name.equals("cc") || name.equals("claudecraft")) return once(() -> "err ClaudeCraft commands are for the player only");
+        if (!me().getAbilities().instabuild && !SURVIVAL_COMMANDS.contains(name)) return once(() -> "err /" + name + " is blocked outside creative. Only if the player wants creative, use cmd gamemode creative first");
+        if (!me().getAbilities().instabuild && name.equals("gamemode") && line.contains("spectator")) return once(() -> "err spectator is not allowed from survival");
+        return after(() -> me().connection.sendCommand(line), 10, () -> "ok sent");
       }
       case "wait" -> {
         int n = (int) (Math.min(45, Double.parseDouble(a[1])) * 20); int[] t = {0}; int seen = dangerCount;

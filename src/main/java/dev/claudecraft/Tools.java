@@ -1,7 +1,7 @@
 package dev.claudecraft;
 /** Tool list shared by the bridge; no Minecraft imports here. */
 public final class Tools {
-  public static final String HELP = "Controls a Minecraft player. Call status first (it returns saved memory). Coords are x,y,z with x,z relative to o=X,Z shown by status/look (add o for world coords, e.g. inside cmd). y is absolute. North=-z, east=+x. Events since your last call are appended after !. The mod auto-flees mobs while you think.";
+  public static final String HELP = "Controls a Minecraft player. Call status first (it returns saved memory). Coords are x,y,z with x,z relative to o=X,Z shown by status/look (add o for world coords, e.g. inside cmd). y is absolute. North=-z, east=+x. Events since your last call are appended after !. The mod auto-flees mobs while you think. The world is backed up before you act, and after creative work the player is offered their old inventory back. Outside creative, do only what survival allows: cmd is limited to gamemode and chat commands.";
   static String t(String name, String desc, String props) {
     return "{'name':'"+name+"','description':'"+desc+"','inputSchema':{'type':'object','properties':{"+props+"}}}";
   }

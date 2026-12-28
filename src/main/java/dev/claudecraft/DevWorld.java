@@ -11,7 +11,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 final class DevWorld {
   static boolean done;
   static void tick(Minecraft mc) {
-    if (done || !Boolean.getBoolean("cc.dev") || !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen)) return;
+    if (done || !(System.getProperty("cc.dev") != null) || !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen)) return;
     done = true;
     String n = "cctest" + System.currentTimeMillis();
     mc.createWorldOpenFlows().createFreshLevel(n, new LevelSettings(n, GameType.CREATIVE, new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT),
