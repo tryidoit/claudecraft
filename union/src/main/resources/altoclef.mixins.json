@@ -10,7 +10,6 @@
   "ClientConnectionAccessor",
   "ClientInteractWithBlockMixin",
   "ClientPlayerInteractionAccessor",
-  "ClientUIMixin",
   "DeathScreenAccessor",
   "EntityAccessor",
   "EntityMixin",

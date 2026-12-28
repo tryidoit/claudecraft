@@ -29,7 +29,7 @@ public class Mod implements ClientModInitializer {
   static final ArrayDeque<String> events = new ArrayDeque<>();
   static long lastCall = 0;
   static KeyMapping panic;
-  static boolean openMenu, hint;
+  static boolean openMenu, openAi, hint;
 
   static Minecraft mc() { return Minecraft.getInstance(); }
   static synchronized void event(String s) {
@@ -48,14 +48,15 @@ public class Mod implements ClientModInitializer {
     if (cfg.token == null) cfg.token = UUID.randomUUID().toString();
     save();
     panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.claudecraft.stop", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(ClientCommands.literal("claudecraft").executes(c -> { openMenu = true; return 1; })
-      .then(ClientCommands.literal("task").then(ClientCommands.argument("run", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> { String run = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "run"); mc().execute(() -> Auto.task(run, false, Mod::say)); return 1; })))
-      .then(ClientCommands.literal("stop").executes(c -> { mc().execute(() -> { Auto.stop("stopped by player"); Bot.stop("stopped by player"); }); return 1; }))));
+    Brand.quietStartup();
+    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> Commands.register(dispatcher));
     ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (!Files.exists(Setup.bridge())) hint = true; });
     ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay && !msg.getString().startsWith("[ClaudeCraft]")) event("msg " + msg.getString()); });
     ClientReceiveMessageEvents.CHAT.register((msg, signed, sender, params, time) -> event("chat " + msg.getString()));
     ClientTickEvents.END_CLIENT_TICK.register(client -> {
-      while (panic.consumeClick()) { cfg.enabled = !cfg.enabled; Bot.stop("stopped by player"); Auto.stop("stopped by player"); save(); say(cfg.enabled ? "Claude enabled" : "Claude stopped. Press again to allow."); }
+      DevWorld.tick(client); while (panic.consumeClick()) { cfg.enabled = !cfg.enabled; Bot.stop("stopped by player"); Auto.stop("stopped by player"); save(); say(cfg.enabled ? "Claude enabled" : "Claude stopped. Press again to allow."); }
+      if (client.player != null) Brand.route();
+      if (openAi) { openAi = false; client.gui.setScreen(new AiScreen(null)); }
       if (openMenu) { openMenu = false; client.gui.setScreen(new SettingsScreen(null)); }
       if (hint && client.player != null) { hint = false; say("Type /claudecraft to connect Claude."); }
       if (Auto.active()) Auto.tick(); else Bot.tick();
@@ -116,7 +117,7 @@ public class Mod implements ClientModInitializer {
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
         case "mem" -> f.complete(text(pre + mem(a)));
         case "task" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
-        case "build" -> Auto.build(str(a, "origin", ""), str(a, "palette", ""), str(a, "blocks", ""), r -> f.complete(text(pre + r + drain())));
+        case "build" -> Auto.build(str(a, "origin", ""), str(a, "palette", ""), str(a, "blocks", ""), a.has("fast") && a.get("fast").getAsBoolean(), a.has("replace") && a.get("replace").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
         default -> f.complete(text("unknown tool"));
       }
     } catch (Exception e) { e.printStackTrace(); f.complete(text("error: " + e.getMessage() + drain())); }

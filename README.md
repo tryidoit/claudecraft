@@ -6,8 +6,8 @@ Unofficial. Not affiliated with Anthropic, Mojang or Microsoft.
 
 ## Install
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20+ for Minecraft 26.3 or 26.4 in any launcher.
-2. Put the matching jar from [Releases](../../releases/latest) in your `mods` folder. Fabric API is built in. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
+1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20+ for Minecraft 26.3 in any launcher.
+2. Put the 26.3 jar from [Releases](../../releases/latest) in your `mods` folder, and remove any other Baritone jar. The 26.4.1 jar there is an older build without `task` and `build`. Fabric API is built in. [Mod Menu](https://modrinth.com/mod/modmenu) is optional.
 3. Start the game, join a world, type `/claudecraft` and press **Connect Claude Desktop**.
 4. Fully quit and reopen Claude Desktop. Ask it to check your Minecraft status.
 
@@ -37,6 +37,8 @@ Paste this into an AI with terminal access:
 | `find` | nearest blocks or entities by name |
 | `go` | travel: straight line, built-in pathfinder, or Baritone if installed |
 | `act` | several actions in one call: mine, place, use, craft, attack, eat, move items, chat, commands... |
+| `task` | longer jobs: get items, travel, follow, store, hunt |
+| `build` | build a schematic block by block; `fast` for creative singleplayer |
 | `inv` | inventory and open container |
 | `key` | list, search and run any game or mod key action |
 | `shot` | screenshot |
@@ -49,6 +51,8 @@ While the AI is thinking, the mod runs from nearby mobs and reports what happene
 - The mod listens on your own computer only and needs a random token.
 - Servers are off by default. Many ban bots; check the rules.
 - On servers, other players' chat reaches the AI and could try to steer it. Turn **Commands** off there.
+
+- `build` only breaks blocks it was asked to (`A` cells or `replace`). Anything else in the way stops it, and both you and the AI are told.
 
 ## Limits
 

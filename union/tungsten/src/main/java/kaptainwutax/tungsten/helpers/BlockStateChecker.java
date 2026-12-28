@@ -223,7 +223,7 @@ public class BlockStateChecker {
 	
     // Helper method to check if the block is flowing water
 	public static boolean isFlowingWater(BlockState state) {
-        return state.getFluidState().is(Fluids.FLOWING_WATER);
+        return dev.claudecraft.Shim.flowingWater(state.getFluidState());
     }
 	
 	// Helper method to check if the block is water. Either flowing or source
@@ -244,7 +244,7 @@ public class BlockStateChecker {
 
     // Helper method to check if the block is flowing lava
 	static boolean isFlowingLava(BlockState state) {
-        return state.getFluidState().is(Fluids.FLOWING_LAVA);
+        return (dev.claudecraft.Shim.isLava(state.getFluidState().getType()) && !state.getFluidState().isSource());
     }
 
 	// Helper method to check if the block is lava. Either flowing or source

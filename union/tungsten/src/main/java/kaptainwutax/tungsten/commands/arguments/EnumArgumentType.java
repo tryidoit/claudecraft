@@ -2,7 +2,7 @@ package kaptainwutax.tungsten.commands.arguments;
 
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -34,7 +34,7 @@ public class EnumArgumentType<E extends Enum<E>> implements ArgumentType<E> {
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
     	
-        return SharedSuggestionProvider.suggest(Arrays.stream(enumClass.getEnumConstants())
+        return dev.claudecraft.Shim.suggest(Arrays.stream(enumClass.getEnumConstants())
                 .map(Enum::name)
                 .map(String::toLowerCase), builder);
     }

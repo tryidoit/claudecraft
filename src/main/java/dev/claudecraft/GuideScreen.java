@@ -18,6 +18,21 @@ public class GuideScreen extends Screen {
     "Beat the game. Tell me if anything goes wrong.",
     "Stop. (or press K)",
   };
+  private static final String[] COMMANDS = {
+    "COMMANDS (type in chat; /cc and /claudecraft both work)",
+    "/cc get oak_log 20       collect or craft items",
+    "/cc goto 100 64 -200     travel",
+    "/cc follow Alex          follow a player",
+    "/cc deposit   /cc food 20   /cc meat 10   /cc equip iron_helmet",
+    "/cc find stronghold      /cc fight      /cc beatgame",
+    "/cc run get log 10;get crafting_table 1",
+    "/cc stop (or K)          /cc help",
+    "",
+    "PLAIN ENGLISH (optional simple helper, NOT full Claude)",
+    "1. /cc key, paste your own API key (usage is billed to you).",
+    "2. /cc ai get me some wood",
+    "It only picks basic commands. It cannot design builds or plan.",
+  };
   private static final String[] LONG = {
     "AUTONOMOUS JOBS (task)",
     "One call runs gathering, crafting, smelting, travel and combat.",
@@ -27,6 +42,7 @@ public class GuideScreen extends Screen {
     "Goals can be chained: ask for several in one sentence.",
     "",
     "BUILDING BY HAND (build)",
+    "Creative: say fast build for about 100x speed.",
     "Claude designs a schematic; the mod walks and places every block.",
     "Missing materials are gathered first (creative: supplied).",
     "Build a 7 by 7 oak house at my position, 4 blocks high, with a",
@@ -59,17 +75,20 @@ public class GuideScreen extends Screen {
 
   @Override protected void init() {
     String[] lines = SHORT;
+    if (!full && page < 0) lines = COMMANDS;
     if (full) {
       lines = new String[SHORT.length + 1 + LONG.length];
       System.arraycopy(SHORT, 0, lines, 0, SHORT.length); lines[SHORT.length] = "";
       System.arraycopy(LONG, 0, lines, SHORT.length + 1, LONG.length);
     }
-    int per = Math.max(5, (height - 48) / 11), pages = (lines.length + per - 1) / per, pg = Math.min(page, pages - 1);
+    boolean cmds = !full && page < 0;
+    int per = cmds ? lines.length : Math.max(5, (height - 48) / 11), pages = (lines.length + per - 1) / per, pg = Math.max(0, Math.min(page, pages - 1));
     for (int i = 0; i < per && pg * per + i < lines.length; i++)
       addRenderableWidget(new StringWidget(width / 2 - 160, 10 + 11 * i, 320, 10, Component.literal(lines[pg * per + i]), font));
     int l = width / 2 - 156;
     button(l, full ? "Short" : "Long", () -> open(!full, 0));
     button(l + 79, "< Back page", () -> open(full, Math.max(0, pg - 1)));
+    addRenderableWidget(Button.builder(Component.literal("Commands"), b -> open(false, -1)).bounds(width / 2 - 37, height - 48, 74, 20).build());
     button(l + 158, "Next " + (pg + 1) + "/" + pages, () -> open(full, Math.min(pages - 1, pg + 1)));
     button(l + 237, "Done", this::onClose);
   }

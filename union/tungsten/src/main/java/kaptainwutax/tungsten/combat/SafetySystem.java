@@ -523,9 +523,9 @@ public class SafetySystem {
                 net.minecraft.world.phys.AABB tb = target.getBoundingBox();
                 Vec3 eye = player.getEyePosition();
                 Vec3 closest = new Vec3(
-                        net.minecraft.util.Mth.clamp(eye.x, tb.minX, tb.maxX),
-                        net.minecraft.util.Mth.clamp(eye.y, tb.minY, tb.maxY),
-                        net.minecraft.util.Mth.clamp(eye.z, tb.minZ, tb.maxZ));
+                        dev.claudecraft.Shim.clamp(eye.x, tb.minX, tb.maxX),
+                        dev.claudecraft.Shim.clamp(eye.y, tb.minY, tb.maxY),
+                        dev.claudecraft.Shim.clamp(eye.z, tb.minZ, tb.maxZ));
                 if (eye.distanceTo(closest) > CombatController.STRIKE_DISTANCE) {
                     movementYaw = AttackTiming.yawTo(playerPosTick, target.position());
                     movementActive = true;

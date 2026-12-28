@@ -10,7 +10,7 @@ import kaptainwutax.tungsten.commands.arguments.GotoTargetArgumentType;
 import kaptainwutax.tungsten.commandsystem.Command;
 import kaptainwutax.tungsten.commandsystem.CommandException;
 import kaptainwutax.tungsten.path.targets.BlockTarget;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import net.minecraft.world.phys.Vec3;
 
 public class GotoCommand extends Command {
@@ -23,7 +23,7 @@ public class GotoCommand extends Command {
     }
 
 	@Override
-	public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
+	public void build(LiteralArgumentBuilder<Object> builder) {
 
 		builder.then(argument("gotoTarget", GotoTargetArgumentType.create()).executes(context -> {
 	        try {

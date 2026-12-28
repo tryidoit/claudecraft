@@ -32,6 +32,7 @@ final class World {
 
   static String brief() {
     var p = Mod.mc().player;
+    if (p == null) return "";
     return "hp=" + Math.round(p.getHealth()) + " food=" + p.getFoodData().getFoodLevel() + " at=" + rel(p.blockPosition());
   }
   static String status() {

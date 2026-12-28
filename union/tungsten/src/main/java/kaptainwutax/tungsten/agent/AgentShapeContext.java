@@ -41,7 +41,7 @@ public class AgentShapeContext implements CollisionContext {
 
     @Override
     public boolean canStandOnFluid(FluidState state, FluidState fluidState) {
-        return this.walkOnFluidPredicate.test(fluidState) && !state.getType().isSame(fluidState.getType());
+        return this.walkOnFluidPredicate.test(fluidState) && !dev.claudecraft.Shim.same(state.getType(), fluidState.getType());
     }
 
     @Override

@@ -10,7 +10,7 @@ import kaptainwutax.tungsten.commandsystem.CommandException;
 import kaptainwutax.tungsten.task.PunkPlayerTask;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 
 public class PunkPlayerCommand extends Command {
 
@@ -19,8 +19,8 @@ public class PunkPlayerCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
-        SuggestionProvider<SharedSuggestionProvider> playerSuggestions = (ctx, sb) -> {
+    public void build(LiteralArgumentBuilder<Object> builder) {
+        SuggestionProvider<Object> playerSuggestions = (ctx, sb) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
                 String input = sb.getRemaining().toLowerCase();

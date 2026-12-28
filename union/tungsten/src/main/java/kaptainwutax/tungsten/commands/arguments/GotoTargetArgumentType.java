@@ -22,7 +22,7 @@ import kaptainwutax.tungsten.commandsystem.CommandException;
 import kaptainwutax.tungsten.path.targets.BlockTarget;
 import kaptainwutax.tungsten.path.targets.BlockTarget.BlockTargetCoordType;
 import kaptainwutax.tungsten.world.Dimension;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import net.minecraft.network.chat.Component;
 
 public class GotoTargetArgumentType implements ArgumentType<BlockTarget> {
@@ -134,9 +134,9 @@ public class GotoTargetArgumentType implements ArgumentType<BlockTarget> {
 		}
 	    }
 
-	    return SharedSuggestionProvider.suggest(suggestions, builder);
+	    return dev.claudecraft.Shim.suggest(suggestions, builder);
 	} catch (ConcurrentModificationException e) {
-	    return SharedSuggestionProvider.suggest(new ArrayList<String>(), builder);
+	    return dev.claudecraft.Shim.suggest(new ArrayList<String>(), builder);
 	}
     }
 

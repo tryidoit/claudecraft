@@ -265,11 +265,11 @@ public class ShootArrowSimpleProjectileTask extends Task {
             if (_rapidFireMode) {
                 // Rapid fire: charge less when close
                 if (distanceToTarget < 4) {
-                    requiredChargeTime = Mth.clamp(useTime * 2, 4, 6);
+                    requiredChargeTime = dev.claudecraft.Shim.clamp(useTime * 2, 4, 6);
                 } else if (distanceToTarget < 7) {
-                    requiredChargeTime = Mth.clamp(useTime * 2, 8, 10);
+                    requiredChargeTime = dev.claudecraft.Shim.clamp(useTime * 2, 8, 10);
                 } else {
-                    requiredChargeTime = Mth.clamp(useTime * 2, 10, 12);
+                    requiredChargeTime = dev.claudecraft.Shim.clamp(useTime * 2, 10, 12);
                 }
             } else {
                 requiredChargeTime = 20;

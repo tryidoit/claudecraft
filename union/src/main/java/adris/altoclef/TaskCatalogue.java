@@ -1031,7 +1031,7 @@ public class TaskCatalogue {
 
     private static void colorfulTasks(String baseName, Function<ItemHelper.ColorfulItems, Item> getMatch, BiFunction<ItemHelper.ColorfulItems, Integer, ResourceTask> getTask) {
         for (DyeColor dCol : DyeColor.values()) {
-            MapColor mCol = dCol.getMapColor();
+            MapColor mCol = dev.claudecraft.Shim.mapColor(dCol);
             ItemHelper.ColorfulItems color = ItemHelper.getColorfulItems(mCol);
             String prefix = color.colorName;
             put(prefix + "_" + baseName, new Item[]{getMatch.apply(color)}, count -> getTask.apply(color, count));

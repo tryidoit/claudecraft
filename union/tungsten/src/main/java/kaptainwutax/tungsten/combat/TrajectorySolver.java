@@ -200,7 +200,7 @@ public final class TrajectorySolver {
         Vec3 ab = b.subtract(a);
         double denom = ab.lengthSqr();
         if (denom < 1.0E-9) return p.distanceTo(a);
-        double t = Mth.clamp(p.subtract(a).dot(ab) / denom, 0.0, 1.0);
+        double t = dev.claudecraft.Shim.clamp(p.subtract(a).dot(ab) / denom, 0.0, 1.0);
         return p.distanceTo(a.add(ab.scale(t)));
     }
 
@@ -217,7 +217,7 @@ public final class TrajectorySolver {
         if (dx < 0.5) {
             // (nearly) straight up/down — direct angle
             double pitch = Math.toDegrees(-Math.atan2(dy, dx));
-            return new double[]{Mth.clamp(pitch, -89, 89), Math.abs(dy) / Math.max(0.5, v0)};
+            return new double[]{dev.claudecraft.Shim.clamp(pitch, -89, 89), Math.abs(dy) / Math.max(0.5, v0)};
         }
         // heightAt grows monotonically as aim rises through the flat branch
         double lo = -89, hi = 89, bestPitch = Double.NaN, bestTicks = 0;

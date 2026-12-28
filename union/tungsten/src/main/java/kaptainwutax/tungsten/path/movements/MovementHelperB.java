@@ -564,7 +564,7 @@ public final class MovementHelperB {
             if (up == Blocks.LILY_PAD || up instanceof CarpetBlock) {
                 return true;
             }
-            if (isFlowing(x, y, z, state, world) || upState.getFluidState().getType() == Fluids.FLOWING_WATER) {
+            if (isFlowing(x, y, z, state, world) || dev.claudecraft.Shim.flowingWater(upState.getFluidState())) {
                 // the only scenario in which we can walk on flowing water is if it's under still water with jesus off
                 return isWater(upState) && !ASSUME_WALK_ON_WATER;
             }
@@ -610,7 +610,7 @@ public final class MovementHelperB {
      */
     public static boolean canUseFrostWalker(Player player, BlockState state) {
         return frostWalkerLevel(player) != 0
-                && state == FrostedIceBlock.meltsInto()
+                && state == net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
                 && state.getValue(LiquidBlock.LEVEL) == 0;
     }
 
@@ -629,7 +629,7 @@ public final class MovementHelperB {
         }
         BlockState state = player.level().getBlockState(pos);
         return hasFrostWalker
-                && state == FrostedIceBlock.meltsInto()
+                && state == net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
                 && state.getValue(LiquidBlock.LEVEL) == 0;
     }
 
@@ -836,7 +836,7 @@ public final class MovementHelperB {
     /** Water, regardless of whether it is flowing. */
     public static boolean isWater(BlockState state) {
         Fluid f = state.getFluidState().getType();
-        return f == Fluids.WATER || f == Fluids.FLOWING_WATER;
+        return dev.claudecraft.Shim.isWater(f);
     }
 
     public static boolean isWater(LevelReader world, BlockPos bp) {
@@ -845,7 +845,7 @@ public final class MovementHelperB {
 
     public static boolean isLava(BlockState state) {
         Fluid f = state.getFluidState().getType();
-        return f == Fluids.LAVA || f == Fluids.FLOWING_LAVA;
+        return dev.claudecraft.Shim.isLava(f);
     }
 
     public static boolean isLiquid(LevelReader world, BlockPos p) {

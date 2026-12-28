@@ -36,7 +36,8 @@ public class SettingsScreen extends Screen {
     button(r, 6, 150, () -> "Auto-respawn: " + on(c.respawn), () -> c.respawn = !c.respawn);
     button(l, 7, 150, () -> "Gather build materials: " + on(c.gather), () -> c.gather = !c.gather);
     button(r, 7, 150, () -> "Prompting guide", () -> Minecraft.getInstance().gui.setScreen(new GuideScreen(this, false, 0)));
-    button(l, 8, 308, () -> "Done", this::onClose);
+    button(l, 8, 150, () -> "Simple helper API key", () -> Minecraft.getInstance().gui.setScreen(new AiScreen(this)));
+    button(r, 8, 150, () -> "Done", this::onClose);
     addRenderableWidget(new StringWidget(l, 24 + 22 * 9 + 2, 308, 12, Component.literal(note), font));
     addRenderableWidget(new StringWidget(l, 24 + 22 * 9 + 14, 308, 12, Component.literal("Server bots can get you banned. Check the rules."), font));
   }

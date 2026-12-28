@@ -121,7 +121,7 @@ public class PlaceSignTask extends Task {
                 }
 
                 // Add newline
-                screen.keyPressed(new net.minecraft.client.input.KeyEvent(257, 36, 0));
+                screen.keyPressed(dev.claudecraft.VShim.enter());
             }
             screen.charTyped(new net.minecraft.client.input.CharacterEvent((int) c));
         }

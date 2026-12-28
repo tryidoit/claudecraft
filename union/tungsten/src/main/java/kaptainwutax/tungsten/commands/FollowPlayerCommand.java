@@ -13,7 +13,7 @@ import kaptainwutax.tungsten.commandsystem.CommandException;
 import kaptainwutax.tungsten.task.FollowPlayerTask;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import java.util.concurrent.CompletableFuture;
 
 public class FollowPlayerCommand extends Command {
@@ -23,9 +23,9 @@ public class FollowPlayerCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<Object> builder) {
         // ;followPlayer <name>  — Tab shows online players from the server tab list
-        SuggestionProvider<SharedSuggestionProvider> playerSuggestions = (ctx, sb) -> {
+        SuggestionProvider<Object> playerSuggestions = (ctx, sb) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
                 String input = sb.getRemaining().toLowerCase();

@@ -74,9 +74,9 @@ public class TriggerBot {
         Vec3 eye = player.getEyePosition();
         AABB box = target.getBoundingBox();
         Vec3 closest = new Vec3(
-                Mth.clamp(eye.x, box.minX, box.maxX),
-                Mth.clamp(eye.y, box.minY, box.maxY),
-                Mth.clamp(eye.z, box.minZ, box.maxZ));
+                dev.claudecraft.Shim.clamp(eye.x, box.minX, box.maxX),
+                dev.claudecraft.Shim.clamp(eye.y, box.minY, box.maxY),
+                dev.claudecraft.Shim.clamp(eye.z, box.minZ, box.maxZ));
         return eye.distanceTo(closest);
     }
 
@@ -193,9 +193,9 @@ public class TriggerBot {
 
         // vanilla reach model: eye to the closest point of the hitbox
         Vec3 closest = new Vec3(
-                Mth.clamp(eye.x, box.minX, box.maxX),
-                Mth.clamp(eye.y, box.minY, box.maxY),
-                Mth.clamp(eye.z, box.minZ, box.maxZ));
+                dev.claudecraft.Shim.clamp(eye.x, box.minX, box.maxX),
+                dev.claudecraft.Shim.clamp(eye.y, box.minY, box.maxY),
+                dev.claudecraft.Shim.clamp(eye.z, box.minZ, box.maxZ));
         double distSq = eye.distanceToSqr(closest);
 
         // rough look-angle sanity: the aimer keeps us close anyway, this only
@@ -203,7 +203,7 @@ public class TriggerBot {
         Vec3 toTarget = box.getCenter().subtract(eye).normalize();
         Vec3 look = player.getViewVector(1.0f);
         double angle = Math.toDegrees(Math.acos(
-                Mth.clamp(look.dot(toTarget), -1.0, 1.0)));
+                dev.claudecraft.Shim.clamp(look.dot(toTarget), -1.0, 1.0)));
 
         // line of sight through COLLIDERS only — tall grass has no collision
         // shape and must not block the swing

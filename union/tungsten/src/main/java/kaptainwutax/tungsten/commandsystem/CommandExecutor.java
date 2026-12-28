@@ -9,11 +9,11 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import kaptainwutax.tungsten.Debug;
 import kaptainwutax.tungsten.TungstenMod;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 
 public class CommandExecutor {
 
-	public static final CommandDispatcher<SharedSuggestionProvider> DISPATCHER = new CommandDispatcher<>();
+	public static final CommandDispatcher<Object> DISPATCHER = new CommandDispatcher<>();
     private final HashMap<String, Command> _commandSheet = new HashMap<>();
     private final TungstenMod _mod;
 

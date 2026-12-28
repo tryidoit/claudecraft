@@ -11,7 +11,7 @@ import kaptainwutax.tungsten.commandsystem.CommandException;
 import kaptainwutax.tungsten.task.RunAwayTask;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 
 /** {@code ;runAwayPlayer <name> [distance]} — flee a player, keeping distance. */
 public class RunAwayCommand extends Command {
@@ -21,8 +21,8 @@ public class RunAwayCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
-        SuggestionProvider<SharedSuggestionProvider> playerSuggestions = (ctx, sb) -> {
+    public void build(LiteralArgumentBuilder<Object> builder) {
+        SuggestionProvider<Object> playerSuggestions = (ctx, sb) -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.getConnection() != null) {
                 String input = sb.getRemaining().toLowerCase();

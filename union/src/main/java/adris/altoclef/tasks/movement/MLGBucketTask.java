@@ -177,7 +177,7 @@ public class MLGBucketTask extends Task {
     private static BlockPos waterPlacementPosition(AltoClef mod, BlockPos support) {
         BlockState state = mod.getWorld().getBlockState(support);
         if (state.getBlock() instanceof LiquidBlockContainer fillable
-                && fillable.canPlaceLiquid(mod.getPlayer(), mod.getWorld(), support, state, Fluids.WATER)) {
+                && dev.claudecraft.VShim.canFill(fillable, mod.getPlayer(), mod.getWorld(), support, state)) {
             return support;
         }
         return support.above();

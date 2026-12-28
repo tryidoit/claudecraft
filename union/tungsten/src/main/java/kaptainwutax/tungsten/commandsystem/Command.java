@@ -11,13 +11,13 @@ import kaptainwutax.tungsten.Debug;
 import kaptainwutax.tungsten.TungstenMod;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 
 public abstract class Command {
 
-	protected static final CommandBuildContext REGISTRY_ACCESS = Commands.createValidationContext(VanillaRegistries.createWorldLookup());
+	protected static final CommandBuildContext REGISTRY_ACCESS = dev.claudecraft.VShim.registries();
     protected static final int SINGLE_SUCCESS = com.mojang.brigadier.Command.SINGLE_SUCCESS;
     protected final static SimpleCommandExceptionType INCORRECT_USE = new SimpleCommandExceptionType(Component.literal("Incorrect command use!"));
     
@@ -48,23 +48,23 @@ public abstract class Command {
             _onFinish.run();
     }
     
-    public abstract void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder);
+    public abstract void build(LiteralArgumentBuilder<Object> builder);
     
     // Helper methods to painlessly infer the CommandSource generic type argument
-    protected static <T> RequiredArgumentBuilder<SharedSuggestionProvider, T> argument(final String name, final ArgumentType<T> type) {
+    protected static <T> RequiredArgumentBuilder<Object, T> argument(final String name, final ArgumentType<T> type) {
         return RequiredArgumentBuilder.argument(name, type);
     }
 
-    protected static LiteralArgumentBuilder<SharedSuggestionProvider> literal(final String name) {
+    protected static LiteralArgumentBuilder<Object> literal(final String name) {
         return LiteralArgumentBuilder.literal(name);
     }
     
-    public final void registerTo(CommandDispatcher<SharedSuggestionProvider> dispatcher) {
+    public final void registerTo(CommandDispatcher<Object> dispatcher) {
         register(dispatcher, _name);
     }
     
-    public void register(CommandDispatcher<SharedSuggestionProvider> dispatcher, String name) {
-        LiteralArgumentBuilder<SharedSuggestionProvider> builder = LiteralArgumentBuilder.literal(name);
+    public void register(CommandDispatcher<Object> dispatcher, String name) {
+        LiteralArgumentBuilder<Object> builder = LiteralArgumentBuilder.literal(name);
         build(builder);
         dispatcher.register(builder);
     }

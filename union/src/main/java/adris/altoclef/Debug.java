@@ -48,7 +48,7 @@ public class Debug {
         Minecraft client = Minecraft.getInstance();
         client.execute(() -> {
             if (client.player != null) {
-                client.player.sendSystemMessage(Component.nullToEmpty(msg));
+                client.player.sendSystemMessage(Component.nullToEmpty(dev.claudecraft.Brand.clean(msg)));
             }
         });
     }

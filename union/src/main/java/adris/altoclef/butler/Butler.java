@@ -63,7 +63,7 @@ public class Butler {
 
     /** Called from AltoClef's ALLOW_CHAT / ALLOW_GAME event handlers for every incoming server message. */
     public void onReceiveChat(String msg) {
-        if (_mod.getPlayer() == null) return;
+        if (_mod.getPlayer() == null || _mod.getInfoSender() == null) return;
         if (AltoClef.inGame()) {
             _mod.getInfoSender().onChatMessage(msg);
         }

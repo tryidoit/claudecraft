@@ -9,7 +9,7 @@ import kaptainwutax.tungsten.TungstenConfig;
 import kaptainwutax.tungsten.TungstenMod;
 import kaptainwutax.tungsten.TungstenModDataContainer;
 import kaptainwutax.tungsten.commandsystem.Command;
-import net.minecraft.commands.SharedSuggestionProvider;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ public class SettingsCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<Object> builder) {
         List<Field> fields = getConfigFields();
 
         // ;settings — the groups, and where the rest lives
@@ -103,7 +103,7 @@ public class SettingsCommand extends Command {
         }
     }
 
-    private void registerField(LiteralArgumentBuilder<SharedSuggestionProvider> builder, Field field) {
+    private void registerField(LiteralArgumentBuilder<Object> builder, Field field) {
         String name = field.getName();
         Class<?> type = field.getType();
 
@@ -118,7 +118,7 @@ public class SettingsCommand extends Command {
         });
 
         // ;settings <name> <value> — set value
-        RequiredArgumentBuilder<SharedSuggestionProvider, ?> arg = createArgument(type);
+        RequiredArgumentBuilder<Object, ?> arg = createArgument(type);
         if (arg != null) {
             sub.then(arg.executes(context -> {
                 try {
@@ -158,7 +158,7 @@ public class SettingsCommand extends Command {
         return state + " §f" + g.name() + " §8— §7" + g.desc();
     }
 
-    private void registerGroup(LiteralArgumentBuilder<SharedSuggestionProvider> builder, String groupName, List<Field> fields) {
+    private void registerGroup(LiteralArgumentBuilder<Object> builder, String groupName, List<Field> fields) {
         var groupNode = literal(groupName).executes(context -> {
             Debug.logMessage("§e--- " + groupName + " §7(;settings " + groupName + " <name> <0|1>) §e---");
             for (Field f : fields) {
@@ -207,7 +207,7 @@ public class SettingsCommand extends Command {
         throw new IllegalArgumentException(raw);
     }
 
-    private static RequiredArgumentBuilder<SharedSuggestionProvider, ?> createArgument(Class<?> type) {
+    private static RequiredArgumentBuilder<Object, ?> createArgument(Class<?> type) {
         if (type == boolean.class) {
             return argument("value", BoolArgumentType.bool());
         } else if (type == double.class) {
@@ -221,7 +221,7 @@ public class SettingsCommand extends Command {
     }
 
     private static Object getArgumentValue(
-            com.mojang.brigadier.context.CommandContext<SharedSuggestionProvider> context,
+            com.mojang.brigadier.context.CommandContext<Object> context,
             String name, Class<?> type) {
         if (type == boolean.class) return BoolArgumentType.getBool(context, name);
         if (type == double.class) return DoubleArgumentType.getDouble(context, name);

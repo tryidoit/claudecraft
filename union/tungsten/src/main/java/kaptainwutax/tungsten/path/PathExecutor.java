@@ -1732,7 +1732,7 @@ public class PathExecutor {
         Vec3 to = this.path.get(targetIdx).agent.getPos();
 
         float pitch = (float) DirectionHelper.calcPitchFromVec3d(from, to);
-        return net.minecraft.util.Mth.clamp(pitch, -90.0F, 90.0F);
+        return dev.claudecraft.Shim.clamp(pitch, -90.0F, 90.0F);
     }
 
     public static TungstenPlayerInput optionsToPlayerInput(Options options) {

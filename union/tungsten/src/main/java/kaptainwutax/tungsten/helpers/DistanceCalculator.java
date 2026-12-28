@@ -116,7 +116,7 @@ public class DistanceCalculator {
             }
         }
 
-        return Mth.clamp(distance, 0.0, 1.0); // Ensure distance is within block bounds
+        return dev.claudecraft.Shim.clamp(distance, 0.0, 1.0); // Ensure distance is within block bounds
     }
     
     /**

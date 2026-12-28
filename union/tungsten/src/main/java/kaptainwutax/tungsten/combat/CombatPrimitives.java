@@ -31,13 +31,13 @@ public final class CombatPrimitives {
         Vec3 eye = player.getEyePosition();
         AABB box = target.getBoundingBox();
         Vec3 closest = new Vec3(
-                Mth.clamp(eye.x, box.minX, box.maxX),
-                Mth.clamp(eye.y, box.minY, box.maxY),
-                Mth.clamp(eye.z, box.minZ, box.maxZ));
+                dev.claudecraft.Shim.clamp(eye.x, box.minX, box.maxX),
+                dev.claudecraft.Shim.clamp(eye.y, box.minY, box.maxY),
+                dev.claudecraft.Shim.clamp(eye.z, box.minZ, box.maxZ));
         if (eye.distanceToSqr(closest) > MELEE_REACH * MELEE_REACH) return false;
 
         Vec3 toTarget = box.getCenter().subtract(eye).normalize();
-        double angle = Math.toDegrees(Math.acos(Mth.clamp(
+        double angle = Math.toDegrees(Math.acos(dev.claudecraft.Shim.clamp(
                 player.getViewVector(1.0f).dot(toTarget), -1.0, 1.0)));
         if (angle > maxLookAngleDeg) return false;
 

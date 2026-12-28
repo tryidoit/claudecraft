@@ -770,9 +770,9 @@ public class Agent {
     private void applyClimbingSpeed(LevelReader world) {
         if(this.isClimbing(world)) {
             this.fallDistance = 0.0f;
-            this.velX = Mth.clamp(this.velX, -0.15000000596046448D, 0.15000000596046448D);
+            this.velX = dev.claudecraft.Shim.clamp(this.velX, -0.15000000596046448D, 0.15000000596046448D);
             this.velY = Math.max(this.velY, -0.15000000596046448D);
-            this.velZ = Mth.clamp(this.velZ, -0.15000000596046448D, 0.15000000596046448D);
+            this.velZ = dev.claudecraft.Shim.clamp(this.velZ, -0.15000000596046448D, 0.15000000596046448D);
 
             BlockState state = stateOrAir(world, new BlockPos(this.blockX, this.blockY, this.blockZ));   // off-thread null-safe (G107b)
 
@@ -833,7 +833,7 @@ public class Agent {
 		if(magnitudeSq > 0.0000001D) {
             if(this.fallDistance != 0.0F && magnitudeSq >= 1.0D) {
                 ClipContext context = new AgentRaycastContext(this.getPos(), this.getPos().add(new Vec3(ajuX, ajuY, ajuZ)),
-                    ClipContext.Block.FALLDAMAGE_RESETTING, ClipContext.Fluid.WATER, this);
+                    dev.claudecraft.Shim.fallClip(), ClipContext.Fluid.WATER, this);
                 BlockHitResult result = world.clip(context);
 
                 if(result.getType() != HitResult.Type.MISS) {

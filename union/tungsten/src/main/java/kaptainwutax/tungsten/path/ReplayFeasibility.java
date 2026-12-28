@@ -30,7 +30,7 @@ public final class ReplayFeasibility {
             float yaw = input.yaw, pitch = input.pitch;
             if (nativeRotation && planned.input != null) {
                 yaw = nativeAngle(simulated.yaw, yaw, sensitivity);
-                pitch = Mth.clamp(nativeAngle(simulated.pitch, pitch, sensitivity), -90.0F, 90.0F);
+                pitch = dev.claudecraft.Shim.clamp(nativeAngle(simulated.pitch, pitch, sensitivity), -90.0F, 90.0F);
             }
             PathInput replay = new PathInput(input.forward, input.back, input.right, input.left,
                     input.jump, input.sneak, input.sprint, pitch, yaw);
