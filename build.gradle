@@ -1,0 +1,17 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
+version = '0.1.0+' + minecraft_version
+base { archivesName = 'claudecraft' }
+repositories { maven { url = 'https://maven.terraformersmc.com/' } }
+dependencies {
+  minecraft 'com.mojang:minecraft:' + minecraft_version
+  implementation 'net.fabricmc:fabric-loader:0.20.1'
+  implementation 'net.fabricmc.fabric-api:fabric-api:' + fabric_api_version
+  include 'net.fabricmc.fabric-api:fabric-api:' + fabric_api_version
+  compileOnly('com.terraformersmc:modmenu:' + modmenu_version) { transitive = false }
+}
+processResources { def v = project.version; def mc = project.minecraft_version; inputs.property 'v', v
+  filesMatching('fabric.mod.json') { expand 'version': v, 'mc': mc.tokenize('.').take(2).join('.') } }
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+sourceSets.main.java.srcDir 'src/v' + minecraft_version.tokenize('.').take(2).join('.') + '/java'
+

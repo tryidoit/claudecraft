@@ -1,0 +1,3 @@
+{"schemaVersion":1,"id":"claudecraft","version":"${version}","name":"ClaudeCraft","description":"Let Claude play through a local MCP connection.","environment":"client",
+"entrypoints":{"client":["dev.claudecraft.Mod"],"modmenu":["dev.claudecraft.Menu"]},"mixins":["claudecraft.mixins.json"],
+"depends":{"fabricloader":">=0.20","minecraft":"~${mc}","fabric-api":"*"},"suggests":{"modmenu":"*"}}
