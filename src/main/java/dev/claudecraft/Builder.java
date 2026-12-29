@@ -15,6 +15,7 @@ final class Builder implements Script.Op {
   private Set<BlockPos> overwrite = Set.of();
   private Iterator<Map.Entry<BlockPos, BlockState>> instant;
   private int settle, retries;
+  private boolean noTurbo;
   private Script.Op gather;
   private boolean started, building;
   private long startAt;
@@ -72,7 +73,7 @@ final class Builder implements Script.Op {
       instant = plan.entrySet().stream().sorted(Comparator.comparingInt(e -> e.getKey().getY())).iterator();
       return null;
     }
-    if (fast) {
+    if (fast && !noTurbo) {
       if (!p.getAbilities().instabuild || !Mod.mc().hasSingleplayerServer()) return "err! fast needs creative singleplayer";
       building = true; Turbo.start(plan, replace || !overwrite.isEmpty()); return null;
     }
@@ -140,10 +141,12 @@ final class Builder implements Script.Op {
       build(); return null;
     }
     if (!building) return "err build did not start";
-    if (fast) {
+    if (fast && !noTurbo) {
       Turbo.tick(); Auto.placedCount++;
       if (!Turbo.done()) return null;
-      return Turbo.blocked != null ? "err! blocked: " + Turbo.blocked : end();
+      // a snag Turbo cannot fly round: let the walking builder finish the job
+      if (Turbo.blocked != null) { noTurbo = true; started = false; building = false; return null; }
+      return end();
     }
     if (System.currentTimeMillis() - startAt < 3000 || Mod.mc().player.tickCount % 10 != 0) return null;
     var bp = BaritoneAPI.getProvider().getPrimaryBaritone().getBuilderProcess();

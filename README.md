@@ -32,19 +32,27 @@ Paste this into an AI with terminal access:
 
 | Tool | Does |
 | --- | --- |
-| `status` | gamemode, health, position, nearby mobs, saved memory |
-| `look` | nearby blocks as boxes; `far=10..100` for a surface map by percent of render distance |
-| `find` | nearest blocks or entities by name |
-| `go` | travel: straight line, built-in pathfinder, or Baritone if installed |
-| `act` | several actions in one call: mine, place, use, craft, attack, eat, move items, chat, commands... |
-| `task` | longer jobs: get items, travel, follow, store, hunt |
-| `build` | build a schematic block by block; `fast` for creative singleplayer |
-| `inv` | inventory and open container |
-| `key` | list, search and run any game or mod key action |
-| `shot` | screenshot |
-| `mem` | notes and places saved per world |
+| `status` | state, nearby entities, saved places, rules |
+| `do` | a whole program in one call: actions, long tasks, loops, conditions, macros, standing rules |
+| `edit` | a whole build or terrain change in one call |
+| `look` | blocks around you or between two corners, block states, only what changed |
+| `find`, `inv`, `shot` | search, inventory, screenshot |
 
-While the AI is thinking, the mod runs from nearby mobs and reports what happened.
+Claude builds only with `edit`: it sends the design once and the mod places it. Example:
+
+```
+walls ^`3,0 `9,3,6 oak_planks as hut; roof hut+0,4,0 hut.max+0,1,0 spruce_stairs; verify
+```
+
+**Instant build** (Settings > Claude, off by default, creative singleplayer only) sets blocks directly.
+
+## PvP and independence
+
+`/cc pvp <player|nearest>` (or `pvp` inside `do`) hands the whole fight to the mod: hunting, timed swings, strafing, shield blocking, an axe against shields, golden apples when hurt, totem or shield in the off hand, best armor on. **Fight back vs players** (Settings > Survival, off by default) starts this by itself when a player hits you. Using a combat bot on a public server is against most server rules and can get you banned.
+
+A fight you order is never run from, so you can die in one you cannot win.
+
+See [docs/benchmark.md](docs/benchmark.md) for token costs and `sh test.sh` for the parser and shape tests.
 
 ## Safety
 
@@ -53,7 +61,7 @@ While the AI is thinking, the mod runs from nearby mobs and reports what happene
 - On servers, other players' chat reaches the AI and could try to steer it. Turn **Commands** off there.
 
 - The world is backed up before the AI acts (Options > ClaudeCraft > World backups). In survival it can switch game mode when you ask; other commands stay blocked outside creative.
-- `build` only breaks blocks it was asked to (`A` cells or `replace`). Anything else in the way stops it, and both you and the AI are told.
+- A build only breaks blocks it was asked to (an explicit edit operation, air, or replace). Anything else in the way stops it, and both you and the AI are told.
 
 ## Limits
 
