@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class Mod implements ClientModInitializer {
-  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, instant = false, commands = true; public int vertical = 8, port = 25599, wait = 55; public String token; }
+  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, instant = false, retaliate = false, gear = true, commands = true; public int vertical = 8, port = 25599, wait = 55; public String token; }
   static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   static final String NL = String.valueOf((char)10);
   public static Cfg cfg = new Cfg();
@@ -73,6 +73,7 @@ public class Mod implements ClientModInitializer {
       if (hint && client.player != null) { hint = false; say("Type /claudecraft to connect Claude."); }
       if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
       Backup.tick();
+      Pvp.reflex();
       if (Auto.active()) Auto.tick(); else rules(client);
       Bot.tick();
     });
@@ -131,7 +132,7 @@ public class Mod implements ClientModInitializer {
       if (a.has("help")) { f.complete(text(Tools.help(str(a, "help", "")))); return; }
       switch (tool) {
         case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" : "") + drain()));
-        case "look" -> f.complete(text(pre + (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain()));
+        case "look" -> f.complete(text(pre + (region(a) ? region(a, num(a, "r", 8)) + drain() : (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain())));
         case "find" -> { String q = str(a, "q", ""), stored = q.isEmpty() ? "" : Stock.where(q); f.complete(text(pre + World.find(q, num(a, "n", 8)) + (stored.isEmpty() ? "" : NL + stored) + drain())); }
         case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));
         case "do" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
@@ -142,6 +143,13 @@ public class Mod implements ClientModInitializer {
     } catch (Exception e) { e.printStackTrace(); f.complete(text("error: " + e.getMessage() + drain())); }
   }
 
+  private static boolean region(JsonObject a) { return a.has("a") || a.has("states") || a.has("changes"); }
+  private static String region(JsonObject a, int r) {
+    var me = mc().player.blockPosition(); int d = Math.min(32, r);
+    var from = a.has("a") ? World.pos(a.get("a").getAsString()) : me.offset(-d, -d, -d);
+    var to = a.has("b") ? World.pos(a.get("b").getAsString()) : a.has("a") ? from : me.offset(d, d, d);
+    return Region.look(from, to, a.has("states") && a.get("states").getAsBoolean(), a.has("changes") && a.get("changes").getAsBoolean());
+  }
   static String changed() { String d = World.delta(); return d.isEmpty() ? "" : NL + d; }
   static Path memFile() {
     String k = mc().hasSingleplayerServer() ? mc().getSingleplayerServer().getWorldData().getLevelName() : mc().getCurrentServer() != null ? mc().getCurrentServer().ip : "server";

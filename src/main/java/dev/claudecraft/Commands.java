@@ -17,6 +17,7 @@ final class Commands {
     {"equip", "equip", "<item>", "wear or hold an item"},
     {"find", "locate_structure", "<structure>", "locate a structure"},
     {"fight", "hero", "", "hunt hostile mobs"},
+    {"pvp", "pvp", "<player|nearest>", "fight a player"},
     {"beatgame", "gamer", "", "play through to the end"},
     {"run", "", "<commands>", "several at once, joined with ;"},
   };

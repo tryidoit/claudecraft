@@ -284,8 +284,12 @@ public final class WeaponSelector {
         }
     }
 
+    /** Set while the enemy hides behind a shield: an axe disables it. */
+    public static volatile boolean preferAxe;
+
     public static double meleeScore(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 0;
+        if (preferAxe && stack.is(net.minecraft.tags.ItemTags.AXES)) return 1000;
         Double score = MELEE_SCORE.get(stack.getItem());
         return score == null ? 0 : score;
     }

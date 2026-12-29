@@ -8,7 +8,7 @@ final class Shapes {
     V add(int a, int b, int c) { return new V(x + a, y + b, z + c); }
   }
   static final int LIMIT = 40000;
-  static final Set<String> NAMES = Set.of("box", "walls", "hollow", "line", "curve", "circle", "disc", "sphere", "ellipsoid", "dome", "cylinder", "cone", "pyramid", "torus", "arch", "stairs", "spiral", "roof");
+  static final Set<String> NAMES = Set.of("box", "walls", "line", "curve", "circle", "sphere", "ellipsoid", "dome", "cylinder", "cone", "pyramid", "torus", "arch", "stairs", "spiral", "roof");
 
   private static void put(Map<V, String> m, V v, String face) {
     m.put(v, face);

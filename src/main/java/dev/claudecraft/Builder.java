@@ -14,7 +14,7 @@ final class Builder implements Script.Op {
   private final boolean replace, fast;
   private Set<BlockPos> overwrite = Set.of();
   private Iterator<Map.Entry<BlockPos, BlockState>> instant;
-  private int settle;
+  private int settle, retries;
   private Script.Op gather;
   private boolean started, building;
   private long startAt;
@@ -148,6 +148,7 @@ final class Builder implements Script.Op {
     if (System.currentTimeMillis() - startAt < 3000 || Mod.mc().player.tickCount % 10 != 0) return null;
     var bp = BaritoneAPI.getProvider().getPrimaryBaritone().getBuilderProcess();
     int n = placed(); Auto.placedCount = n;
+    if (bp.isPaused() && retries++ < 2) { bp.onLostControl(); build(); return null; }
     if (bp.isPaused()) { String found = replace ? null : obstacles(); cancel(); return found != null ? "err! blocked: " + found : "err! build paused: missing materials or unreachable, " + n + "/" + plan.size() + " placed"; }
     return bp.isActive() ? null : end();
   }

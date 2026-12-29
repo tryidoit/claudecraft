@@ -24,6 +24,7 @@ final class Auto {
   private static int lastPlaced;
 
   static boolean active() { return run != null; }
+  static boolean fighting() { return run != null && isFight(run.command()); }
 
   static {
     adris.altoclef.Debug.sink = m -> {
@@ -144,7 +145,7 @@ final class Auto {
   static boolean isFight(String command) {
     String[] w = command.trim().split("[^a-z0-9_]+");
     if (w.length == 0) return false;
-    if (Set.of("hero", "kill", "punk", "attack").contains(w[0])) return true;
+    if (Set.of("hero", "kill", "punk", "pvp", "attack").contains(w[0])) return true;
     return w[0].equals("get") && Arrays.stream(w).anyMatch(MOB_DROPS::contains);
   }
   static void tick() {
@@ -154,6 +155,7 @@ final class Auto {
     String end = run.step();
     adris.altoclef.chains.MobDefenseChain.fightOrdered = end == null && isFight(run.command());
     if (end != null) { finish(end); return; }
+    Pvp.gear(false);
     if (++ticks % 10 != 0) return;
     if (p.isDeadOrDying()) { alert("player died"); if (!Mod.cfg.respawn) return; }
     else if (!Mod.cfg.defend && !Mod.mc().level.getEntities(p, p.getBoundingBox().inflate(6), e -> e instanceof Enemy && e.isAlive()).isEmpty()) alert("hostiles close and auto-defense is off");

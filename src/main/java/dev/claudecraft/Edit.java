@@ -209,18 +209,17 @@ final class Edit implements Script.Op {
       case "verify" -> { if (l.cells.isEmpty()) verify(); else check = true; }
       case "site" -> site(w, l);
       case "undo", "redo" -> throw new IllegalArgumentException(head + " must be the only statement");
-      case "replace", "copy", "move", "stack", "array", "mirror", "rotate", "extrude", "shell", "raise", "lower", "smooth", "flatten", "holes", "paint", "noise", "scatter" -> region(w, l);
+      case "replace", "copy", "move", "array", "mirror", "rotate", "shell", "raise", "lower", "smooth", "flatten", "holes", "paint", "noise", "scatter" -> region(w, l);
       default -> blueprint(w, l);
     }
   }
 
   private void shape(List<String> in, Layer l) {
     List<String> w = new ArrayList<>(in);
-    String name = null, mask = null; boolean hollow = false, walls = false;
+    String name = null, mask = null; boolean hollow = false;
     for (int i = w.size() - 1; i > 0; i--) {
       String a = w.get(i);
-      if (a.equals("hollow") && !w.get(0).equals("hollow")) { hollow = true; w.remove(i); }
-      else if (a.equals("walls") && w.get(0).equals("box")) { walls = true; w.remove(i); }
+      if (a.equals("hollow")) { hollow = true; w.remove(i); }
       else if (a.startsWith("mask=")) { mask = a.substring(5); w.remove(i); }
       else if (a.equals("as") && i + 1 < w.size()) { name = w.get(i + 1); w.remove(i + 1); w.remove(i); }
     }
@@ -230,7 +229,7 @@ final class Edit implements Script.Op {
     Supplier<V> second = () -> { BlockPos q = pos(w.get(2), l); return new V(q.getX(), q.getY(), q.getZ()); };
     V a = new V(p.getX(), p.getY(), p.getZ());
     int args = switch (kind) {
-      case "box", "walls", "hollow", "line", "roof", "circle", "disc", "sphere", "dome", "pyramid" -> 4;
+      case "box", "walls", "line", "roof", "circle", "sphere", "dome", "pyramid" -> 4;
       case "ellipsoid" -> 6;
       default -> 5;
     };
@@ -238,11 +237,9 @@ final class Edit implements Script.Op {
     Map<V, String> cells = switch (kind) {
       case "box" -> Shapes.box(a, second.get());
       case "walls" -> Shapes.walls(a, second.get());
-      case "hollow" -> Shapes.shell(Shapes.box(a, second.get()));
       case "line" -> Shapes.line(a, second.get());
       case "curve" -> { BlockPos q = pos(w.get(3), l); yield Shapes.curve(a, second.get(), new V(q.getX(), q.getY(), q.getZ())); }
       case "circle" -> Shapes.circle(a, n.apply(2));
-      case "disc" -> Shapes.disc(a, n.apply(2));
       case "sphere" -> Shapes.ellipsoid(a, n.apply(2), n.apply(2), n.apply(2));
       case "ellipsoid" -> Shapes.ellipsoid(a, n.apply(2), n.apply(3), n.apply(4));
       case "dome" -> Shapes.dome(a, n.apply(2));
@@ -256,7 +253,6 @@ final class Edit implements Script.Op {
       default -> Shapes.roof(a, second.get());
     };
     if (hollow) cells = Shapes.shell(cells);
-    if (walls) { V o = a, far = second.get(); cells.keySet().removeIf(v -> v.x() != o.x() && v.x() != far.x() && v.z() != o.z() && v.z() != far.z()); }
     if (cells.isEmpty()) return;
     IntSummaryStatistics x = cells.keySet().stream().mapToInt(V::x).summaryStatistics(), y = cells.keySet().stream().mapToInt(V::y).summaryStatistics(), z = cells.keySet().stream().mapToInt(V::z).summaryStatistics();
     var picker = pick(block, y.getMin(), y.getMax());
@@ -306,14 +302,9 @@ final class Edit implements Script.Op {
         if (op.equals("move")) here.forEach((p, s) -> { if (!s.isAir()) change(l, p, air); });
         here.forEach((p, s) -> { if (!s.isAir()) l.set(p.subtract(lo).offset(to), s); });
       }
-      case "stack", "array", "extrude" -> {
+      case "array" -> {
         int n = Math.min(64, Syntax.eval(w.get(3), l.vars));
-        int[] d;
-        if (op.equals("array")) d = nums(w.get(4), 3, l);
-        else {
-          d = Shapes.step(w.get(4));
-          if (op.equals("stack")) d = new int[] {d[0] * sx, d[1] * sy, d[2] * sz};
-        }
+        int[] d = nums(w.get(4), 3, l);
         for (int i = 1; i <= n; i++) {
           int k = i; int[] step = d;
           here.forEach((p, s) -> { if (!s.isAir()) l.set(p.offset(step[0] * k, step[1] * k, step[2] * k), s); });

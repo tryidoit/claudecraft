@@ -73,6 +73,8 @@ public class SettingsScreen extends Screen {
         toggle("Auto-eat", () -> c.autoEat, () -> c.autoEat = !c.autoEat, "Eat when hungry.");
         toggle("Water bucket", () -> c.mlg, () -> c.mlg = !c.mlg, "Place water to survive falls.");
         toggle("Dodge arrows", () -> c.dodge, () -> c.dodge = !c.dodge, "Step out of the way of projectiles.");
+        toggle("Fight back vs players", () -> c.retaliate, () -> c.retaliate = !c.retaliate, "If a player hits you, fight them. Check server rules first.");
+        toggle("Auto-equip gear", () -> c.gear, () -> c.gear = !c.gear, "Put on better armor, hold a totem or shield in fights.");
         toggle("Auto-respawn", () -> c.respawn, () -> c.respawn = !c.respawn, "Respawn after dying.");
       }
       default -> {

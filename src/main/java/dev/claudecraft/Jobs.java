@@ -13,7 +13,7 @@ import net.minecraft.world.entity.monster.Enemy;
 /** What each command of the do language does. */
 final class Jobs implements Script.Host {
   private static final Set<String> BOT = Set.of("mine", "place", "use", "useitem", "attack", "eat", "hold", "mv", "shift", "drop", "craft", "close", "gui", "press", "type", "enter", "trade", "button", "jump", "sneak", "sprint", "respawn", "chat", "cmd", "wait");
-  static final Set<String> UNION = Set.of("get", "follow", "deposit", "stash", "food", "meat", "equip", "locate_structure", "coverwithblocks", "coverwithsand", "hero", "gamer", "selfcare", "idle", "wander", "give", "avoid", "combat", "pursue", "shoot", "punk", "build");
+  static final Set<String> UNION = Set.of("get", "follow", "deposit", "stash", "food", "meat", "equip", "locate_structure", "hero", "gamer", "selfcare", "idle", "wander", "give", "avoid", "combat", "pursue", "shoot", "punk");
   private final Map<String, Long> cooldown = new HashMap<>();
 
   // ---------- generic ops ----------
@@ -164,6 +164,21 @@ final class Jobs implements Script.Host {
     };
   }
 
+  private static Script.Op reflex(String[] w) {
+    var c = Mod.cfg;
+    if (w.length != 3 || !w[2].equals("on") && !w[2].equals("off")) return new Done("=retaliate=" + c.retaliate + " gear=" + c.gear + " flee=" + c.flee + " defend=" + c.defend);
+    boolean on = w[2].equals("on");
+    switch (w[1]) {
+      case "retaliate" -> c.retaliate = on;
+      case "gear" -> c.gear = on;
+      case "flee" -> c.flee = on;
+      case "defend" -> c.defend = on;
+      default -> { return new Done("err! reflexes: retaliate gear flee defend"); }
+    }
+    Mod.save();
+    return new Done("ok");
+  }
+
   // ---------- host ----------
 
   public Script.Op start(String cmd) {
@@ -173,6 +188,8 @@ final class Jobs implements Script.Host {
       if (BOT.contains(verb)) return bot(cmd);
       if (verb.equals("goto") || verb.equals("go")) return go(rest);
       if (verb.equals("edit")) return new Edit(rest);
+      if (verb.equals("pvp")) return w.length < 2 ? new Done("err! pvp PLAYER|nearest [seconds]") : new Pvp(w[1], w.length > 2 ? Integer.parseInt(w[2]) : 0);
+      if (verb.equals("reflex")) return reflex(w);
       if (Work.VERBS.contains(verb)) return Work.op(w);
       if (verb.equals("locate")) return union("locate_structure " + rest);
       if (verb.equals("smelt") || verb.equals("cook")) return union("get " + rest);

@@ -24,7 +24,9 @@ final class Turbo {
   static String blocked;
   private static boolean replace;
   private static Vec3 was;
-  private static int still;
+  private static int still, detours;
+  private static boolean lifting;
+  private static int top;
   static String describe(BlockPos c) { return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(Mod.mc().level.getBlockState(c).getBlock()).getPath() + " at " + World.rel(c); }
   /** A different solid block sits where the plan wants one. Grass, water and other replaceable blocks do not count. */
   static boolean inTheWay(BlockState now, BlockState want) { return !want.isAir() && !now.isAir() && now.getBlock() != want.getBlock() && !now.canBeReplaced(); }
@@ -33,7 +35,8 @@ final class Turbo {
   static void stop() { order = null; var p = Mod.mc().player; if (p != null) p.setDeltaMovement(Vec3.ZERO); }
 
   static void start(Map<BlockPos, BlockState> cells, boolean mayReplace) {
-    replace = mayReplace; blocked = null; was = null; still = 0;
+    replace = mayReplace; blocked = null; was = null; still = 0; detours = 0; lifting = false;
+    top = cells.keySet().stream().mapToInt(BlockPos::getY).max().orElse(0) + 4;
     plan = cells; tries.clear();
     order = new ArrayList<>(cells.keySet());
     order.sort(Comparator.<BlockPos>comparingInt(p -> p.getY()).thenComparingInt(p -> p.getZ())
@@ -53,6 +56,13 @@ final class Turbo {
     if (order.isEmpty()) { stop(); return; }
     BlockPos first = order.get(0);
     Vec3 to = new Vec3(first.getX() + 0.5, first.getY() + 2.5, first.getZ() + 0.5).subtract(p.position());
+    // after a snag: climb above the build, cross over, then come down
+    if (lifting) {
+      Vec3 over = new Vec3(first.getX() + 0.5 - p.getX(), 0, first.getZ() + 0.5 - p.getZ());
+      if (p.getY() < top) to = new Vec3(0, 1, 0);
+      else if (over.lengthSqr() > 1) to = over;
+      else lifting = false;
+    }
     p.getAbilities().flying = true; p.onUpdateAbilities();
     p.setDeltaMovement(to.length() > 1 ? to.normalize() : to.scale(0.6));
     int n = 0;
@@ -68,6 +78,7 @@ final class Turbo {
     still = n == 0 && was != null && was.distanceToSqr(p.position()) < 0.0025 ? still + 1 : 0;
     was = p.position();
     if (still >= 40) {
+      if (detours++ < 3) { lifting = true; still = 0; return; }
       String what = BlockPos.betweenClosedStream(p.getBoundingBox().expandTowards(to.normalize().scale(0.6)))
         .filter(c -> !mc.level.getBlockState(c).getCollisionShape(mc.level, c).isEmpty()).findFirst().map(c -> describe(c) + " blocks the flight path").orElse("cannot place at " + World.rel(first));
       block(what); return;

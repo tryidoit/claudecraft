@@ -37,6 +37,10 @@ public class EditTest {
     eq(Syntax.inner(" { x } "), " x ", "inner");
     fails(() -> Syntax.statements("a {"), "open brace");
     fails(() -> Syntax.eval("$nope", Map.of()), "unknown variable");
+    int chars = Tools.HELP.length() + Tools.list().length();
+    System.out.println("tool definitions plus instructions: " + chars + " chars, about " + chars / 4 + " tokens");
+    eq(chars / 4 < 2000, true, "definitions under 2000 tokens");
+    eq(Shapes.NAMES.contains("hollow") || Shapes.NAMES.contains("disc"), false, "redundant shapes gone");
     System.out.println(n + " checks passed");
   }
 }
