@@ -101,6 +101,8 @@ public final class Bot {
     if (me().isDeadOrDying() && current != null) { stop("you died"); return; }
 
     if (hurt && Mod.cfg.flee && !fleeing && done != null && current != null && !(current instanceof Attack) && !threats(5).isEmpty()) stop("interrupted: mob attacking");
+    // the player swinging is a fight of their own: don't walk them away from it
+    if (mc.options.keyAttack.isDown()) nextFlee = Math.max(nextFlee, ticks + 100);
     if (current == null && queue.isEmpty() && done == null && active && !Auto.active() && Mod.cfg.flee && !me().isDeadOrDying() && ticks >= nextFlee && ticks % 5 == 0 && !mc.options.keyUp.isDown()) {
       List<Entity> t = threats(6);
       if (!t.isEmpty()) flee(t);

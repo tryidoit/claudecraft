@@ -27,6 +27,10 @@ public class KillAndLootTask extends ResourceTask {
         _killTask = new KillEntitiesTask(_toKill);
     }
 
+    public boolean huntsEnemy() {
+        return net.minecraft.world.entity.monster.Enemy.class.isAssignableFrom(_toKill);
+    }
+
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
         return false;

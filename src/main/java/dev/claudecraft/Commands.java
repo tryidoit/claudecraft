@@ -30,7 +30,7 @@ final class Commands {
         if (!e[2].isEmpty()) node.then(ClientCommands.argument("args", StringArgumentType.greedyString())
           .suggests((c, b) -> e[0].equals("get") || e[0].equals("equip")
             ? Shim.suggest(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream().map(i -> i.getPath()), b) : b.buildFuture())
-          .executes(c -> run((e[1] + " " + StringArgumentType.getString(c, "args")).trim())));
+          .executes(c -> run((e[1] + " " + args(e[0], StringArgumentType.getString(c, "args"))).trim())));
         root.then(node);
       }
       root.then(ClientCommands.literal("stop").executes(c -> { Mod.mc().execute(() -> { Auto.stop("stopped by player"); Bot.stop("stopped by player"); Mod.say("Stopped."); }); return 1; }));
@@ -48,6 +48,11 @@ final class Commands {
     }
   }
 
+  /** get rotten flesh 5 -> get rotten_flesh 5 */
+  static String args(String name, String a) {
+    if (!name.equals("get") && !name.equals("equip")) return a;
+    return a.trim().replaceAll("(?<=[a-z]) +(?=[a-z])", "_");
+  }
   private static int run(String cmd) {
     Mod.mc().execute(() -> {
       if (Mod.mc().player == null) return;

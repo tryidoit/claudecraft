@@ -548,8 +548,22 @@ public class MobDefenseChain extends SingleTaskChain {
         mod.getInputControls().hold(Input.CLICK_RIGHT);
     }
 
+    /** Set by the host mod while the running command is itself a fight. */
+    public static volatile boolean fightOrdered;
+
+    private static boolean fighting(AltoClef mod) {
+        if (fightOrdered) return true;
+        for (adris.altoclef.tasksystem.Task t : mod.getUserTaskChain().getTasks()) {
+            if (t instanceof adris.altoclef.tasks.entity.HeroTask) return true;
+            if (t instanceof adris.altoclef.tasks.resources.KillAndLootTask k && k.huntsEnemy()) return true;
+        }
+        return false;
+    }
+
     /** Weapon, armour and shield against {@link #getDangerousnessScore}: the fight branch's scale. */
     private static int canDealWithScore(AltoClef mod) {
+        // A fight the player asked for is never run from, whatever the gear.
+        if (fighting(mod)) return 1000;
         Item bestSword = getBestSword(mod);
         float damage = bestSword == null ? 0 : meleeDamageOf(bestSword) + 1;
         int shield = hasShield(mod) && bestSword != null ? 3 : 0;
@@ -834,7 +848,7 @@ public class MobDefenseChain extends SingleTaskChain {
             fleeSuppressedTicks--;
         }
         Optional<Entity> universallyDangerous = getUniversallyDangerousMob(mod);
-        if (universallyDangerous.isPresent() && mod.getPlayer().getHealth() <= 10
+        if (universallyDangerous.isPresent() && !fighting(mod) && mod.getPlayer().getHealth() <= 10
                 && fleeSuppressedTicks == 0) {
             net.minecraft.core.BlockPos here = mod.getPlayer().blockPosition();
             if (fleeAnchor != null && fleeAnchor.equals(here)) {
@@ -1003,7 +1017,7 @@ public class MobDefenseChain extends SingleTaskChain {
         }
         // Dodge all mobs cause we boutta die son
         if (isInDanger(mod) && !escapeDragonBreath(mod) && !mod.getFoodChain().isShouldStop()
-                && !dangerIsBeatable(mod)) {
+                && !dangerIsBeatable(mod) && !fighting(mod)) {
             if (targetEntity == null || WorldHelper.isSurroundedByHostiles()) {
                 // ⛔ YOU CANNOT OUTRUN AN ARROW, AND THIS BRANCH HAS BEEN TRYING TO.
                 //
@@ -1211,7 +1225,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 int canDealWith = canDealWithScore(mod);
 
                 // With flight stood down for not breaking contact, running is off the table: fight.
-                if (canDealWith >= getDangerousnessScore(toDealWithList) || needsChangeOnAttack
+                if (fighting(mod) || canDealWith >= getDangerousnessScore(toDealWithList) || needsChangeOnAttack
                         || fleeSuppressedTicks > 0) {
                     // we just decided to attack, so we should either get it, or hit something before running away again
                     if (!(mainTask instanceof KillEntitiesTask)) {

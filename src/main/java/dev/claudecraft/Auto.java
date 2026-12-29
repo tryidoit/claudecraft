@@ -117,6 +117,7 @@ final class Auto {
     if (bad && head.startsWith("err")) b.append(Mod.NL).append("log: ").append(log());
     lastReport = b.toString();
     String name = rule; run = null;
+    adris.altoclef.chains.MobDefenseChain.fightOrdered = false;
     Backup.releaseSoon();
     if (waiter != null) reply(lastReport);
     else if (bad) Mod.event((name == null ? "job " : "rule " + name + " ") + lastReport);
@@ -138,11 +139,20 @@ final class Auto {
     else reply("ALERT " + what + " (still running) " + World.brief());
   }
 
+  private static final Set<String> MOB_DROPS = Set.of("rotten_flesh", "bone", "string", "spider_eye", "gunpowder", "blaze_rod", "ender_pearl", "slime_ball", "phantom_membrane", "ghast_tear", "magma_cream");
+  /** commands where running away would undo what was asked */
+  static boolean isFight(String command) {
+    String[] w = command.trim().split("[^a-z0-9_]+");
+    if (w.length == 0) return false;
+    if (Set.of("hero", "kill", "punk", "attack").contains(w[0])) return true;
+    return w[0].equals("get") && Arrays.stream(w).anyMatch(MOB_DROPS::contains);
+  }
   static void tick() {
     var p = Mod.mc().player;
     if (p == null) { run = null; reply("left the world"); return; }
     long t = System.currentTimeMillis();
     String end = run.step();
+    adris.altoclef.chains.MobDefenseChain.fightOrdered = end == null && isFight(run.command());
     if (end != null) { finish(end); return; }
     if (++ticks % 10 != 0) return;
     if (p.isDeadOrDying()) { alert("player died"); if (!Mod.cfg.respawn) return; }
