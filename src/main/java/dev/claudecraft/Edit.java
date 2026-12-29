@@ -28,6 +28,7 @@ final class Edit implements Script.Op {
   private final List<String> said = new ArrayList<>();
   private int history;
   private int depth;
+  private boolean check;
 
   Edit(String rest) { this.rest = rest; }
 
@@ -53,7 +54,7 @@ final class Edit implements Script.Op {
       String key = Mod.memFile().toString() + World.dim();
       if (!key.equals(world)) { world = key; anchors.clear(); undo.clear(); redo.clear(); last = null; }
       try { plan = compile(); }
-      catch (IllegalArgumentException | ArithmeticException | IndexOutOfBoundsException e) { return "err! edit: " + e.getMessage() + ", nothing was touched"; }
+      catch (IllegalArgumentException | ArithmeticException | IndexOutOfBoundsException e) { return "err! edit: " + e.getMessage() + (said.isEmpty() ? "" : " (" + String.join("; ", said) + ")") + ", nothing was touched"; }
       catch (java.io.IOException e) { return "err! could not save: " + e.getMessage(); }
       if (plan.isEmpty()) return "=" + (said.isEmpty() ? "nothing to change" : String.join("; ", said));
       before = new LinkedHashMap<>();
@@ -62,14 +63,14 @@ final class Edit implements Script.Op {
       builder = new Builder(plan, flags.contains("replace"), flags.contains("fast"), overwrite);
     }
     String r = builder.tick();
-    if (r != null) { record(!r.startsWith("err!")); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
+    if (r != null) { record(); if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
     return r;
   }
 
-  @Override public void cancel() { if (builder != null) { builder.cancel(); record(true); } }
+  @Override public void cancel() { if (builder != null) { builder.cancel(); record(); } }
 
-  private void record(boolean ran) {
-    if (!ran || before == null) return;
+  private void record() {
+    if (before == null || before.entrySet().stream().allMatch(e -> Mod.mc().level.getBlockState(e.getKey()) == e.getValue())) return;
     if (history == 1) { undo.pollFirst(); redo.push(before); }
     else if (history == 2) { redo.pollFirst(); undo.push(before); }
     else { undo.push(before); redo.clear(); if (undo.size() > 20) undo.removeLast(); last = plan; }
@@ -205,7 +206,7 @@ final class Edit implements Script.Op {
         }
       }
       case "set" -> { BlockPos p = pos(w.get(1), l); l.set(p, pick(w.get(2), p.getY(), p.getY()).apply(p)); overwrite.add(p); }
-      case "verify" -> verify();
+      case "verify" -> { if (l.cells.isEmpty()) verify(); else check = true; }
       case "site" -> site(w, l);
       case "undo", "redo" -> throw new IllegalArgumentException(head + " must be the only statement");
       case "replace", "copy", "move", "stack", "array", "mirror", "rotate", "extrude", "shell", "raise", "lower", "smooth", "flatten", "holes", "paint", "noise", "scatter" -> region(w, l);
@@ -215,10 +216,11 @@ final class Edit implements Script.Op {
 
   private void shape(List<String> in, Layer l) {
     List<String> w = new ArrayList<>(in);
-    String name = null, mask = null; boolean hollow = false;
+    String name = null, mask = null; boolean hollow = false, walls = false;
     for (int i = w.size() - 1; i > 0; i--) {
       String a = w.get(i);
       if (a.equals("hollow") && !w.get(0).equals("hollow")) { hollow = true; w.remove(i); }
+      else if (a.equals("walls") && w.get(0).equals("box")) { walls = true; w.remove(i); }
       else if (a.startsWith("mask=")) { mask = a.substring(5); w.remove(i); }
       else if (a.equals("as") && i + 1 < w.size()) { name = w.get(i + 1); w.remove(i + 1); w.remove(i); }
     }
@@ -254,6 +256,7 @@ final class Edit implements Script.Op {
       default -> Shapes.roof(a, second.get());
     };
     if (hollow) cells = Shapes.shell(cells);
+    if (walls) { V o = a, far = second.get(); cells.keySet().removeIf(v -> v.x() != o.x() && v.x() != far.x() && v.z() != o.z() && v.z() != far.z()); }
     if (cells.isEmpty()) return;
     IntSummaryStatistics x = cells.keySet().stream().mapToInt(V::x).summaryStatistics(), y = cells.keySet().stream().mapToInt(V::y).summaryStatistics(), z = cells.keySet().stream().mapToInt(V::z).summaryStatistics();
     var picker = pick(block, y.getMin(), y.getMax());
@@ -461,7 +464,8 @@ final class Edit implements Script.Op {
     BiFunction<Integer, Integer, Integer> height = (x, z) -> heights.computeIfAbsent(BlockPos.asLong(x, 0, z), k -> {
       BlockPos g;
       try { g = ground(x, z, l); } catch (IllegalArgumentException e) { return Integer.MIN_VALUE; }
-      return l.read(g).getFluidState().isEmpty() && l.read(g.above(2)).isAir() ? g.getY() : Integer.MIN_VALUE;
+      for (int up = 0; up < 5; up++) { BlockState s = l.read(g.above(up)); if (solid(s) || !s.getFluidState().isEmpty()) return Integer.MIN_VALUE; }
+      return g.getY();
     });
     for (int d = 0; d <= r; d++) for (int dx = -d; dx <= d; dx++) for (int dz = -d; dz <= d; dz++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;

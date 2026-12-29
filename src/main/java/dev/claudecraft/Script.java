@@ -97,7 +97,7 @@ final class Script {
       return new Node("cmd", head, null, null);
     }
     switch (kind) {
-      case "edit" -> { String body = raw(); return new Node("cmd", "edit " + (rest.isEmpty() ? "" : rest + " ") + body, null, null); }
+      case "edit" -> { String body = raw(); return new Node("cmd", "edit " + (rest.isEmpty() ? "" : rest + " ") + "{" + body + "}", null, null); }
       case "def", "rule" -> {
         if (rest.isEmpty()) throw new IllegalArgumentException(kind + " needs a name");
         String body = raw(); parse(body);
