@@ -176,8 +176,8 @@ final class Auto {
     var now = inv();
     String cmd = run.command().split(" +")[0];
     boolean patient = Set.of("wait", "sleep", "follow", "idle", "gamer", "edit", "get", "smelt", "cook", "food").contains(cmd);
-    if (p.blockPosition().distSqr(lastPos) > 4 || !now.equals(lastInv) || placedCount != lastPlaced || Bot.mining) { progressAt = t; lastPos = p.blockPosition(); lastInv = now; lastPlaced = placedCount; }
-    else if (t - progressAt > (patient ? 240_000 : 60_000)) { run.fail("err stuck: no progress"); progressAt = t; }
+    if (p.blockPosition().distSqr(lastPos) > 4 || !now.equals(lastInv) || placedCount != lastPlaced || Bot.mining || p.isSleeping() || adris.altoclef.tasks.movement.NightShelterTask.holding()) { progressAt = t; lastPos = p.blockPosition(); lastInv = now; lastPlaced = placedCount; }
+    else if (t - progressAt > (patient ? 240_000 : 60_000)) { adris.altoclef.control.Nav.cancelAll(); run.fail("err stuck: no progress"); progressAt = t; }
     if (waiter != null && t > deadline) reply(progress());
   }
 }

@@ -14,6 +14,7 @@ import net.minecraft.world.entity.monster.Enemy;
 final class Jobs implements Script.Host {
   private static final Set<String> BOT = Set.of("mine", "place", "use", "useitem", "attack", "eat", "hold", "mv", "shift", "drop", "craft", "close", "gui", "press", "type", "enter", "trade", "button", "jump", "sneak", "sprint", "respawn", "chat", "cmd", "wait");
   static final Set<String> UNION = Set.of("get", "follow", "deposit", "stash", "food", "meat", "equip", "locate_structure", "hero", "gamer", "selfcare", "idle", "wander", "give", "avoid", "combat", "pursue", "shoot", "punk");
+  private static final Map<String, long[]> GOALS = new HashMap<>();
   private final Map<String, Long> cooldown = new HashMap<>();
 
   // ---------- generic ops ----------
@@ -92,16 +93,32 @@ final class Jobs implements Script.Host {
   static Script.Op union(String line) {
     String[] w = line.split(" +");
     boolean counted = w[0].equals("get") && w.length <= 3 && w.length > 1;
-    int want = counted && w.length > 2 ? Integer.parseInt(w[2]) : 1;
+    int wanted = counted && w.length > 2 ? Integer.parseInt(w[2]) : 1;
     return new UnionOp() {
-      int before;
+      int before, want = wanted;
+      Task main;
       void start(AltoClef a) {
         if (counted) before = count(w[1]);
-        AltoClef.getCommandExecutor().execute("@" + line, () -> done = true, e -> error = e.getMessage());
+        String run = line;
+        if (counted) {
+          // ClaudeCraft: get N means N more, so a retry asks only for what the first try did not bring
+          long now = System.currentTimeMillis();
+          long[] old = GOALS.get(line);
+          if (old != null && now - old[1] < 1_800_000) {
+            want = (int) Math.max(0, old[0] - before);
+            if (want == 0) { GOALS.remove(line); done = true; return; }
+            run = w[0] + " " + w[1] + " " + want;
+          }
+          GOALS.put(line, new long[]{before + want, now});
+        }
+        AltoClef.getCommandExecutor().execute("@" + run, () -> done = true, e -> error = e.getMessage());
+        if (line.equals("gamer")) main = a.getUserTaskChain().getCurrentTask();
       }
       String check() {
         if (counted && BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.withDefaultNamespace(w[1])) && count(w[1]) < before + want)
           return "err got only " + (count(w[1]) - before) + " of " + want + " " + w[1];
+        if (main != null && !main.isFinished()) return "err the game is not beaten yet";
+        GOALS.remove(line);
         return "ok";
       }
     };

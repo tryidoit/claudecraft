@@ -229,6 +229,7 @@ final class Script {
           if (r.startsWith("err")) {
             failures++;
             boolean fatal = r.startsWith("err!");
+            if (host.now() - opStart > 600_000) tries = 0; // ten minutes of work is not the same failure again
             boolean resume = r.contains("time limit") && now - opStart < host.timeout(command);
             if (!fatal && (resume || tries < 2)) { if (!resume) tries++; if (!begin(command, false)) return null; continue; }
             String end = unwind(r.substring(r.startsWith("err!") ? 4 : 3).trim()); if (end != null) return end;

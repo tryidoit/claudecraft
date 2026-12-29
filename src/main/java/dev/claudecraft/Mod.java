@@ -74,6 +74,8 @@ public class Mod implements ClientModInitializer {
       if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
       Backup.tick();
       Pvp.reflex();
+      // ClaudeCraft: altoclef only respawns while its own task runs, so do it for every other job
+      if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && client.player.deathTime > 40 && (Auto.active() || Bot.busy())) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
       if (Auto.active()) Auto.tick(); else { project(client); rules(client); }
       if (client.player != null && client.player.tickCount % 40 == 0) Awake.set(Auto.active() || cfg.enabled && Project.running());
       Bot.tick();

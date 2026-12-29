@@ -157,6 +157,7 @@ public class BeatMinecraftTask extends Task {
     private PriorityTask lastGather = null;
     private Task lastTask = null;
     private LocalPlayer resourcePlayer = null;
+    private boolean _netherRun;
     private boolean pickupFurnace = false;
     private boolean pickupSmoker = false;
     private boolean pickupCrafting = false;
@@ -1420,6 +1421,7 @@ public class BeatMinecraftTask extends Task {
         // ordinary defence interruptions keep the same player and retain them.
         if (resourcePlayer != mod.getPlayer()) {
             if (resourcePlayer != null) {
+                _netherRun = false;
                 lastTask = null;
                 lastGather = null;
                 prevLastGather = null;
@@ -2476,7 +2478,9 @@ public class BeatMinecraftTask extends Task {
                         return lastTask;
                     }
 
-                    for (PriorityTask gatherResource : gatherResources) {
+                    if (_netherRun && mod.getPlayer().level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                            && !mod.getItemStorage().hasItem(Items.IRON_SWORD, Items.DIAMOND_SWORD)) _netherRun = false; // died or lost the kit
+                    for (PriorityTask gatherResource : _netherRun ? java.util.List.<PriorityTask>of() : gatherResources) {
                         double priority = gatherResource.calculatePriority(mod);
 
                         if (priority > maxPriority) {
@@ -2580,7 +2584,7 @@ public class BeatMinecraftTask extends Task {
                 }
 
                 // DO NOT INTERRUPT GOING TO NETHER
-                gatherResources.clear();
+                _netherRun = true; // ClaudeCraft: pause gathering, do not delete it
 
                 //prevents from getting stuck
                 if (!(lastTask instanceof DefaultGoToDimensionTask)) {

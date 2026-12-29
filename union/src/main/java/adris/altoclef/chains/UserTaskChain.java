@@ -104,6 +104,7 @@ public class UserTaskChain extends SingleTaskChain {
         nextTaskIdleFlag = false;
 
         currentOnFinish = onFinish;
+        rearmAttempts = 0; // ClaudeCraft: cancels must not use up the next task's budget
 
         if (!runningIdleTask) {
             Debug.logUserMessage("New task set to: " + task.toString());

@@ -77,6 +77,8 @@ public final class Bot {
     return l;
   }
 
+  static boolean busy() { return current != null || !queue.isEmpty(); }
+
   static void tick() {
     var mc = Mod.mc();
     if (mc.player == null || mc.level == null || mc.gameMode == null) { if (done != null || current != null) stop("left world"); known.clear(); return; }
