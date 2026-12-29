@@ -20,7 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class Mod implements ClientModInitializer {
-  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, commands = true; public int vertical = 8, port = 25599, wait = 55; public String token; }
+  public static final class Cfg { public boolean autoEat = true, defend = true, mlg = true, dodge = true, respawn = true, gather = true, enabled = true, multiplayer = false, flee = true, instant = false, commands = true; public int vertical = 8, port = 25599, wait = 55; public String token; }
   static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   static final String NL = String.valueOf((char)10);
   public static Cfg cfg = new Cfg();
@@ -135,6 +135,7 @@ public class Mod implements ClientModInitializer {
         case "find" -> { String q = str(a, "q", ""), stored = q.isEmpty() ? "" : Stock.where(q); f.complete(text(pre + World.find(q, num(a, "n", 8)) + (stored.isEmpty() ? "" : NL + stored) + drain())); }
         case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));
         case "do" -> Auto.task(str(a, "run", ""), a.has("stop") && a.get("stop").getAsBoolean(), r -> f.complete(text(pre + r + drain())));
+        case "edit" -> Auto.task("edit " + (a.has("replace") && a.get("replace").getAsBoolean() ? "replace " : "") + (a.has("fast") && a.get("fast").getAsBoolean() ? "fast " : "") + "{" + str(a, "do", "") + "}", false, r -> f.complete(text(pre + r + drain())));
         case "shot" -> Inv.shot(Math.max(160, Math.min(1280, num(a, "w", 512))), f);
         default -> f.complete(text("unknown tool"));
       }

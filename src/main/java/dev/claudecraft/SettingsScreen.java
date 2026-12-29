@@ -63,6 +63,7 @@ public class SettingsScreen extends Screen {
         toggle("Claude control", () -> c.enabled, () -> c.enabled = !c.enabled, "Master switch. K does the same in game.");
         toggle("Play on servers", () -> c.multiplayer, () -> c.multiplayer = !c.multiplayer, "Server bots can get you banned. Check the rules first.");
         toggle("Commands", () -> c.commands, () -> c.commands = !c.commands, "Let Claude run slash commands.");
+        toggle("Instant build", () -> c.instant, () -> c.instant = !c.instant, "Creative singleplayer only: edits set blocks directly, no placing.");
         toggle("Gather materials", () -> c.gather, () -> c.gather = !c.gather, "Collect missing blocks before building.");
         button(() -> "View height: " + c.vertical, "How far above and below Claude looks. Click to change.", () -> c.vertical = c.vertical >= 24 ? 4 : c.vertical + 4);
       }
