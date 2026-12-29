@@ -268,7 +268,7 @@ public final class Bot {
 
   /** mine or place every block in a box, walking into reach as needed */
   static final class Area implements Task {
-    final List<BlockPos> todo = new ArrayList<>(); final String item; Go go; int wait, tries, walks, ok, skipped, deferred; String hidden = "";
+    final List<BlockPos> todo = new ArrayList<>(); final String item; Go go; int wait, tries, walks, ok, skipped, deferred, lost; String hidden = "";
     Area(BlockPos a, BlockPos b, String item) {
       this.item = item;
       for (BlockPos p : BlockPos.betweenClosed(a, b)) { todo.add(p.immutable()); if (todo.size() > 512) throw new IllegalArgumentException("max 512 blocks"); }
@@ -287,6 +287,9 @@ public final class Bot {
         if (!Inv.hold(item)) return "err no " + item + " (placed " + ok + ")";
       }
       boolean inside = item != null && me().getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p));
+      // bobbing hides the block for a few ticks; keep the swing instead of walking off
+      if (item == null && go == null && mining && p.equals(aimed) && reach(p) && sight(p) == null && ++lost < 30) return null;
+      lost = 0;
       if (go != null || !reach(p) || inside || (item == null && sight(p) == null)) {
         if (go == null) go = item == null ? Go.see(p) : new Go(q -> q.distSqr(p) < 16 && (item == null || Math.abs(q.getX() - p.getX()) > 1 || Math.abs(q.getZ() - p.getZ()) > 1 || q.getY() > p.getY()), q -> Math.sqrt(q.distSqr(p)), false, false);
         String r = go.tick();
@@ -295,7 +298,7 @@ public final class Bot {
         if (r.startsWith("err") || ++walks > 4) giveUp(p);
         return null;
       }
-      if (item == null) { if (mine(p)) tries = 1; if (++wait > 600) { skipped++; next(false); } return null; }
+      if (item == null) { if (mine(p)) tries = 1; if (++wait > 1200) { skipped++; next(false); } return null; }
       look(Vec3.atCenterOf(p));
       if (++wait < 3) return null;
       wait = 0; tries++;

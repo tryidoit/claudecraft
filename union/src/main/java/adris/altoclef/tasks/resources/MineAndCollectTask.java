@@ -287,6 +287,8 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected Optional<Object> getClosestTo(AltoClef mod, Vec3 pos) {
+            // stay on the block being broken, however the distances shift while floating
+            if (adris.altoclef.tasks.construction.DestroyBlockTask.committedOn(miningPos)) return Optional.of(miningPos);
             minePickCalls++;
             Pair<Double, Optional<BlockPos>> closestBlock = dropsOnly
                     ? new Pair<>(Double.POSITIVE_INFINITY, Optional.empty())
@@ -607,6 +609,7 @@ public class MineAndCollectTask extends ResourceTask {
                     || kaptainwutax.tungsten.path.movements.MovementQueue.isRunning()) {
                 progressChecker.reset();
             }
+            if (adris.altoclef.tasks.construction.DestroyBlockTask.committedOn(miningPos)) progressChecker.reset();
             if (miningPos != null && !progressChecker.check(mod)) {
                 Nav.cancel();
                 Debug.logMessage("Failed to mine block. Suggesting it may be unreachable.");

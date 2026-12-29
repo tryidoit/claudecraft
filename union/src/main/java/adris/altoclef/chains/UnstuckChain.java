@@ -91,6 +91,11 @@ public class UnstuckChain extends SingleTaskChain {
 
     private void checkStuckInWater() {
         if (posHistory.size() < 100) return;
+        // floating still while a block is cracking is mining, not being stuck
+        if (System.currentTimeMillis() - adris.altoclef.control.PlayerExtraController.lastBreakProgressMs < 3000) {
+            posHistory.clear();
+            return;
+        }
 
         ClientLevel world = AltoClef.getInstance().getWorld();
         LocalPlayer player = AltoClef.getInstance().getPlayer();

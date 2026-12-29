@@ -202,6 +202,15 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
     };
     private Task unstuckTask = null;
     private boolean isMining;
+    /** Ticks left of commitment to the current swing: bobbing in water must not restart the approach. */
+    private int _commit = 0;
+    private static final int COMMIT_TICKS = 30;
+    private static BlockPos committed;
+    private static long committedUntil;
+
+    public static boolean committedOn(BlockPos p) {
+        return p != null && p.equals(committed) && System.currentTimeMillis() < committedUntil;
+    }
 
     public DestroyBlockTask(BlockPos pos) {
         this.pos = pos;
@@ -644,7 +653,7 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
         // MOVING IS NOT APPROACHING, AND ONLY ONE OF THEM IS THE JOB.
         boolean approachStalled =
                 kaptainwutax.tungsten.TungstenConfig.get().breakNeedsApproach
-                        && nowMs - _lastApproachMs > APPROACH_STALL_MS;
+                        && _commit == 0 && nowMs - _lastApproachMs > APPROACH_STALL_MS;
         if (approachStalled) {
             dbApproachStalled++;
             _lastApproachMs = nowMs;      // one verdict per window, not one per tick
@@ -799,7 +808,8 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 }
             }
         }
-        if (reach.isPresent() && (mod.getPlayer().isInWater() || mod.getPlayer().onGround()) && !mod.getFoodChain().needsToEat() && !WorldHelper.isInNetherPortal() && Nav.isSafeToCancel()) {
+        if (_commit > 0) _commit--;
+        if (reach.isPresent() && (mod.getPlayer().isInWater() || mod.getPlayer().onGround() || _commit > 0) && !mod.getFoodChain().needsToEat() && !WorldHelper.isInNetherPortal() && Nav.isSafeToCancel()) {
             // ⛔ NEVER DIG THE FLOOR OUT FROM UNDER YOURSELF OVER A DROP (G108 nether, 2026-09-24).
             // Baritone's MineProcess, digging in the player's own column, only ever breaks blocks at
             // or ABOVE the feet (`pos.getY() >= ctx.playerFeet().getY()`, MineProcess.java:126);
@@ -826,6 +836,10 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             setDebugState("Block in range, mining...");
             stuckCheck.reset();
             isMining = true;
+            _commit = COMMIT_TICKS;
+            committed = pos;
+            committedUntil = System.currentTimeMillis() + 1500;
+            _lastApproachMs = nowMs;
             // G52: a route still running under a miner that holds the body is nobody's.
             adris.altoclef.tasks.movement.CustomBaritoneGoalTask.stopOrphanRoute();
             // CLAIM THE AIM AND THE KEYS FOR THIS TICK, the way the placer already does.
@@ -844,7 +858,7 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             mod.getInputControls().release(Input.MOVE_BACK);
             mod.getInputControls().release(Input.MOVE_FORWARD);
             Nav.clearGoal();
-            if (!LookHelper.isLookingAt(mod, reach.get())) {
+            if (!LookHelper.isLookingAt(mod, reach.get()) || !LookHelper.isLookingAtVanilla(pos)) {
                 LookHelper.lookAt(reach.get());
             }
             // ⛔ THE MINER EQUIPS ITS OWN TOOL (G47, 2026-09-11). This line used to read "Tool
@@ -870,16 +884,18 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 mod.getInputControls().release(Input.CLICK_LEFT);
             }
         } else {
-            setDebugState("Getting to block...");
-            if (isMining && mod.getPlayer().isInWater()) {
-                setDebugState("We are in water... holding break button");
-                isMining = false;
-                dbUnreachWater++;
-                mod.getBlockScanner().requestBlockUnreachable(pos);
-                mod.getInputControls().hold(Input.CLICK_LEFT);
-            } else {
-                isMining = false;
+            // A swing in progress survives a moment out of sight: re-aim and wait instead of walking off.
+            if (_commit > 0 && distSqNow <= 25.0 && !mod.getFoodChain().needsToEat()) {
+                setDebugState("Re-aiming at the block");
+                LookHelper.lookAt(mod, net.minecraft.world.phys.Vec3.atCenterOf(pos));
+                return null;
             }
+            setDebugState("Getting to block...");
+            if (isMining) {
+                isMining = false;
+                mod.getInputControls().release(Input.CLICK_LEFT);
+            }
+
             // ⛔ BACKING AWAY FROM A TARGET BELOW YOU KEEPS YOUR OWN FLOOR IN THE WAY.
             //
             // The self-floor branch above counts the case where the reach ray is stopped by the

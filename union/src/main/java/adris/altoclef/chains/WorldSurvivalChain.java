@@ -434,7 +434,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
             // executing swim route is genuinely underway is left untouched -- it still won't
             // fire in that case, exactly as before.
             if (!Nav.isExecutingRoute()) {
-                if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply()) {
+                // while mining underwater, finish the swing on half a breath instead of bobbing at every bubble
+                boolean mining = System.currentTimeMillis() < kaptainwutax.tungsten.TungstenModDataContainer.minerMineUntilMs;
+                int enough = mining && !wasAvoidingDrowning ? mod.getPlayer().getMaxAirSupply() / 2 : mod.getPlayer().getMaxAirSupply();
+                if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < enough) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);
                     //mod.getInputControls().hold(Input.JUMP);
