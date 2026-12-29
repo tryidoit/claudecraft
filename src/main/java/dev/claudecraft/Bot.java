@@ -54,7 +54,7 @@ public final class Bot {
     mining = false; o.keyShift.setDown(sneak);
     if (Mod.mc().gameMode != null) Mod.mc().gameMode.stopDestroyBlock();
   }
-  private static void walk(boolean fwd, boolean jump, boolean run) {
+  static void walk(boolean fwd, boolean jump, boolean run) {
     var o = Mod.mc().options; o.keyUp.setDown(fwd); o.keyJump.setDown(jump); o.keySprint.setDown(run || sprint);
   }
   static void look(Vec3 t) {

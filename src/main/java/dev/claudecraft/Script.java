@@ -199,6 +199,20 @@ final class Script {
     /** ends the current command as failed, for a watchdog outside */
     void fail(String why) { if (op != null) { op.cancel(); op = () -> why; } }
 
+    /** runs fix in place of the current command, then starts that command again */
+    void interrupt(Op fix) {
+      if (op == null) { fix.cancel(); return; }
+      op.cancel(); String cmd = command;
+      op = new Op() {
+        Op inner;
+        public String tick() {
+          if (inner == null) { if (fix.tick() == null || !host.ready()) return null; inner = host.start(cmd); }
+          return inner.tick();
+        }
+        public void cancel() { if (inner != null) inner.cancel(); else fix.cancel(); }
+      };
+      opStart = host.now();
+    }
     private String fill(String s) {
       if (s.indexOf('$') < 0) return s;
       var names = new ArrayList<>(vars.keySet()); names.sort(Comparator.comparingInt(String::length).reversed());

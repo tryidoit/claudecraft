@@ -15,11 +15,10 @@ final class Auto {
   private static String lastReport = "no job yet", alert, rule;
   private static final ArrayDeque<String> log = new ArrayDeque<>();
   private static Consumer<String> waiter;
-  private static long start, deadline, progressAt, alertAt;
+  private static long start, deadline, alertAt;
   /** how long the current call asked to wait, in seconds; 0 means the setting */
   static int callWait;
-  private static net.minecraft.core.BlockPos lastPos;
-  private static Map<String, Integer> startInv, sentInv, lastInv;
+  private static Map<String, Integer> startInv, sentInv;
   private static int ticks;
   /** changes made by builders and edits, so they count as progress */
   static int placedCount;
@@ -87,9 +86,10 @@ final class Auto {
     Bot.stop("job started");
     if (Mod.mc().player.getAbilities().instabuild) Backup.hold(false);
     run = next; rule = ruleName; alert = null;
+    loop = new LoopGuard(); crumbs.clear(); broken.clear(); most.clear(); most.putAll(inv()); stubborn = cracking = null; achieved = false;
     synchronized (log) { log.clear(); }
-    start = progressAt = System.currentTimeMillis();
-    lastPos = Mod.mc().player.blockPosition(); startInv = sentInv = lastInv = inv();
+    start = System.currentTimeMillis();
+    startInv = sentInv = inv();
     if (cb != null) await(cb);
   }
 
@@ -161,6 +161,109 @@ final class Auto {
     if (Set.of("hero", "kill", "punk", "pvp", "attack").contains(w[0])) return true;
     return w[0].equals("get") && Arrays.stream(w).anyMatch(MOB_DROPS::contains);
   }
+  // ---------- anti-stuck ----------
+  private static LoopGuard loop = new LoopGuard();
+  private static net.minecraft.core.BlockPos cracking, stubborn;
+  private static double cracked;
+  private static boolean achieved;
+  private static final Set<Long> broken = new HashSet<>();
+  private static final Map<String, Integer> most = new HashMap<>();
+  private static final ArrayDeque<net.minecraft.core.BlockPos> crumbs = new ArrayDeque<>();
+
+  private static void watchBreaking(long t) {
+    var x = AltoClef.getInstance().getControllerExtras();
+    var now = x == null ? null : x.getBreakingBlockPos();
+    if (cracking != null && !cracking.equals(now)) {
+      // breaking the same cell again and again (place, break, place) is not an achievement
+      if (Nav.state(cracking).isAir()) achieved |= broken.add(cracking.asLong());
+      else if (cracked > 0.25) { System.out.println("[ClaudeCraft] break dropped " + cracking.toShortString() + " at " + Math.round(cracked * 100) + "%" + doing()); stubborn = cracking; recover(loop.abandonedBreak(t, cracking.asLong())); }
+      cracked = 0;
+    }
+    cracking = now == null ? null : now.immutable();
+    if (cracking != null) cracked = Math.max(cracked, x.getBreakingBlockProgress());
+  }
+
+  private static double lastCrack;
+  private static net.minecraft.core.BlockPos lastCrackPos;
+
+  private static void guard(long t) {
+    if (run == null) return;
+    var p = Mod.mc().player;
+    var now = inv();
+    boolean progressed = achieved || placedCount != lastPlaced;
+    // only more of something than ever before counts, so putting down and picking up is not progress
+    for (var e : now.entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { most.put(e.getKey(), e.getValue()); progressed = true; }
+    // a long dig counts as long as the cracks keep growing
+    if (cracking != null && cracking.equals(lastCrackPos) && cracked > lastCrack + 0.01) progressed = true;
+    lastCrack = cracked; lastCrackPos = cracking;
+    achieved = false; lastPlaced = placedCount;
+    var at = p.blockPosition();
+    if (progressed && p.onGround() && !p.isInWater() && (crumbs.isEmpty() || crumbs.peekLast().distSqr(at) > 36)) {
+      crumbs.add(at.immutable()); if (crumbs.size() > 12) crumbs.poll();
+    }
+    String cmd = run.command().split(" +")[0];
+    var b = AltoClef.getInstance();
+    boolean exempt = Set.of("wait", "sleep", "follow", "idle").contains(cmd) || p.isSleeping() || fighting()
+        || adris.altoclef.tasks.movement.NightShelterTask.holding()
+        || p.containerMenu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu
+        || b.getFoodChain().isTryingToEat()
+        || b.getTaskRunner().getCurrentTaskChain() == b.getMobDefenseChain() && b.getTaskRunner().isActive();
+    long cell = net.minecraft.core.BlockPos.asLong(at.getX() >> 1, at.getY() >> 1, at.getZ() >> 1);
+    recover(loop.sample(t, cell, progressed, exempt));
+  }
+
+  private static void recover(int level) {
+    if (level == LoopGuard.NONE || run == null) return;
+    var p = Mod.mc().player;
+    var at = p.blockPosition();
+    var b = AltoClef.getInstance();
+    if (level == LoopGuard.TELL_AI) {
+      adris.altoclef.control.Nav.cancelAll();
+      run.fail("err! stuck at " + World.rel(at) + ": repeating without progress (tried solid ground, another action, going back)");
+      return;
+    }
+    net.minecraft.core.BlockPos to = null;
+    if (level == LoopGuard.SOLID_GROUND) to = dryGround(at);
+    else if (level == LoopGuard.GO_BACK) {
+      for (var it = crumbs.descendingIterator(); it.hasNext();) { var c = it.next(); if (c.distSqr(at) > 64) { to = c; break; } }
+    } else if (stubborn != null) b.getBlockScanner().requestBlockUnreachable(stubborn, 0);
+    String note = "anti-stuck " + level + " at " + at.toShortString() + (to == null ? "" : " to " + to.toShortString()) + (stubborn == null ? "" : " block " + stubborn.toShortString());
+    log.add(note); System.out.println("[ClaudeCraft] " + note + doing());
+    adris.altoclef.control.Nav.cancelAll();
+    boolean union = b.getTaskRunner().isActive() && b.getUserTaskChain().isActive();
+    if (union) {
+      b.getRecoveryChain().recover(to != null ? new adris.altoclef.tasks.movement.GetToBlockTask(to, false)
+          : new adris.altoclef.tasks.movement.TimeoutWanderTask(6), 20);
+    } else {
+      if (to == null) to = dryGround(at.offset(at.getX() % 2 == 0 ? 6 : -6, 0, at.getZ() % 2 == 0 ? 6 : -6));
+      if (to != null) run.interrupt(walkTo(to));
+    }
+  }
+
+  /** a best-effort walk: it always ends ok so the interrupted command runs again */
+  private static Script.Op walkTo(net.minecraft.core.BlockPos to) {
+    var walk = new Bot.Go(q -> q.distSqr(to) <= 2, q -> Math.sqrt(q.distSqr(to)), false, false);
+    return new Script.Op() {
+      int left = 300;
+      public String tick() {
+        if (--left > 0 && walk.tick() == null) return null;
+        Bot.walk(false, false, false); return "ok";
+      }
+      public void cancel() { Bot.walk(false, false, false); }
+    };
+  }
+
+  /** nearest dry cell with something solid under it, other than where we already are */
+  private static net.minecraft.core.BlockPos dryGround(net.minecraft.core.BlockPos at) {
+    net.minecraft.core.BlockPos best = null; double d = 1e9;
+    for (var q : net.minecraft.core.BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 6, 8))) {
+      double e = q.distSqr(at);
+      if (e < 1 || e >= d) continue;
+      if (Nav.passable(q) && Nav.passable(q.above()) && !Nav.water(q) && !Nav.water(q.below()) && Nav.floor(q.below())) { best = q.immutable(); d = e; }
+    }
+    return best;
+  }
+
   static void tick() {
     var p = Mod.mc().player;
     if (p == null) { run = null; reply("left the world"); return; }
@@ -169,15 +272,12 @@ final class Auto {
     adris.altoclef.chains.MobDefenseChain.fightOrdered = end == null && isFight(run.command());
     if (end != null) { finish(end); return; }
     Pvp.gear(false);
-    if (++ticks % 10 != 0) return;
+    watchBreaking(t);
+    if (++ticks % 20 != 0) { if (waiter != null && t > deadline) reply(progress()); return; }
     if (p.isDeadOrDying()) { alert("player died"); if (!Mod.cfg.respawn) return; }
     else if (!Mod.cfg.defend && !Mod.mc().level.getEntities(p, p.getBoundingBox().inflate(6), e -> e instanceof Enemy && e.isAlive()).isEmpty()) alert("hostiles close and auto-defense is off");
     else if (p.getHealth() <= 6) alert("low health");
-    var now = inv();
-    String cmd = run.command().split(" +")[0];
-    boolean patient = Set.of("wait", "sleep", "follow", "idle", "gamer", "edit", "get", "smelt", "cook", "food").contains(cmd);
-    if (p.blockPosition().distSqr(lastPos) > 4 || !now.equals(lastInv) || placedCount != lastPlaced || Bot.mining || p.isSleeping() || adris.altoclef.tasks.movement.NightShelterTask.holding()) { progressAt = t; lastPos = p.blockPosition(); lastInv = now; lastPlaced = placedCount; }
-    else if (t - progressAt > (patient ? 240_000 : 60_000)) { adris.altoclef.control.Nav.cancelAll(); run.fail("err stuck: no progress"); progressAt = t; }
+    guard(t);
     if (waiter != null && t > deadline) reply(progress());
   }
 }

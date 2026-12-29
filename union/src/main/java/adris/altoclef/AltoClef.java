@@ -289,6 +289,12 @@ public class AltoClef implements ModInitializer {
         }
     }
 
+
+    private adris.altoclef.chains.RecoveryChain recoveryChain;
+
+    public adris.altoclef.chains.RecoveryChain getRecoveryChain() {
+        return recoveryChain;
+    }
     public void onInitializeLoad() {
         // This code should be run after Minecraft loads everything else in.
         // This is the actual start point, controlled by a mixin.
@@ -314,6 +320,7 @@ public class AltoClef implements ModInitializer {
         new PlayerInteractionFixChain(taskRunner);
         mlgBucketChain = new MLGBucketFallChain(taskRunner);
         new UnstuckChain(taskRunner);
+        recoveryChain = new adris.altoclef.chains.RecoveryChain(taskRunner);
         new PreEquipItemChain(taskRunner);
         worldSurvivalChain = new WorldSurvivalChain(taskRunner);
         foodChain = new FoodChain(taskRunner);

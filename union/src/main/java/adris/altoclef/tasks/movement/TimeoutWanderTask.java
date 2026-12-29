@@ -613,8 +613,10 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
 
     @Override
     public boolean isFinished() {
+        if (origin == null) return false; // not started yet
+
         // Why the heck did I add this in?
-        //if (_origin == null) return true;
+        //if (origin == null) return true;
 
         // A WANDER THAT CANNOT END IS A DEAD END, AND IT IS THE ONE EVERY SEARCH FALLS INTO.
         //
