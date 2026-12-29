@@ -367,7 +367,9 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
             // task's own "Using crafting_table..." state) stayed up while it wandered, which looks
             // exactly like "idling in the crafting table" when the real problem is that it ran out of
             // ingredients and never closed the table. Close first, gather, then the parent reopens.
-            if (isContainerOpen(mod)) {
+            // ClaudeCraft: only close a table this task was using. A sub task (wooden pickaxe before cobblestone) opens its own.
+            if (_usingTable && isContainerOpen(mod)) {
+                _usingTable = false;
                 StorageHelper.closeScreen();
                 return null;
             }
@@ -423,6 +425,7 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
         return mod.getPlayer().containerMenu instanceof CraftingMenu;
     }
 
+    private boolean _usingTable;
     /**
      * Executes the container subtask.
      *
@@ -430,7 +433,9 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
      * @return The subtask to be executed.
      */
     @Override
+
     protected Task containerSubTask(AltoClef mod) {
+        _usingTable = true;
         // Calculate the interval based on the container item move delay and a bonus duration
         float interval = mod.getModSettings().getContainerItemMoveDelay() * 20 + CRAFT_RESET_TIMER_BONUS_SECONDS;
         _craftResetTimer.setInterval(interval);

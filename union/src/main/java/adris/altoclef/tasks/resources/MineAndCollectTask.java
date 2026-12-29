@@ -152,36 +152,7 @@ public class MineAndCollectTask extends ResourceTask {
             return new SatisfyMiningRequirementTask(_requirement);
         }
         _subtask.setDropsOnly(false);
-
-        // ── ENGINE: LET BARITONE MINE IT ──────────────────────────────────────────────────────
-        // altoclef's own miner aims at the target, and when the ray is blocked it mines whatever the
-        // cursor hit — reported by the operator as "it will break a block blocking the cursor from
-        // the bed instead of just going closer". Baritone's mine process does the part that kept
-        // going wrong: it picks a target it can reach, walks to a position it can be mined from, and
-        // mines THAT block. So while Baritone is the chosen engine, it mines and we collect.
-        //
-        // Drops are ours by construction: `mineScanDroppedItems` is set false when we configure
-        // Baritone, so it does not chase them and ResourceTask's own pickup — which runs BEFORE this
-        // method on every tick — picks them up. One owner per job.
-        //
-        // ONE REQUEST, NOT ONE PER TICK: re-issuing would restart the process every tick, which is
-        // the replan-thrash this project has already paid for twice.
-        if (BaritoneBridge.selected() && _blocksToMine != null && _blocksToMine.length > 0) {
-            int need = 0;
-            for (ItemTarget t : itemTargets) {
-                need += Math.max(0, t.getTargetCount() - mod.getItemStorage().getItemCount(t.getMatches()));
-            }
-            if (need > 0 && !BaritoneBridge.isMining()) {
-                if (BaritoneBridge.mineBlocks(need, _blocksToMine)) {
-                    baritoneMines++;
-                    setDebugState("Baritone mining " + need + " of " + _blocksToMine.length + " block kind(s)");
-                }
-            } else {
-                setDebugState("Baritone mining (waiting)");
-            }
-            return null;
-        }
-
+        // ClaudeCraft: Baritone's mine process sat next to stone without breaking it, so our own miner does the mining.
         if (_subtask.isMining()) {
             makeSureToolIsEquipped(mod);
         }

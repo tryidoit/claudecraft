@@ -144,7 +144,7 @@ public class Mod implements ClientModInitializer {
           };
           f.complete(text(pre + r + drain()));
         }
-        case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" : "") + drain()));
+        case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" + Auto.doing() : "") + drain()));
         case "look" -> f.complete(text(pre + (region(a) ? region(a, num(a, "r", 8)) + drain() : (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain())));
         case "find" -> { String q = str(a, "q", ""), stored = q.isEmpty() ? "" : Stock.where(q); f.complete(text(pre + World.find(q, num(a, "n", 8)) + (stored.isEmpty() ? "" : NL + stored) + drain())); }
         case "inv" -> f.complete(text(pre + Inv.view(a.has("slots") && a.get("slots").getAsBoolean()) + drain()));

@@ -175,7 +175,8 @@ public class FoodChain extends SingleTaskChain {
 
         Settings settings = mod.getModSettings();
 
-        if (needsFood || cachedFoodScore < settings.getMinimumFoodAllowed()) {
+        // ClaudeCraft: hunt only once hunger shows, so a fresh spawn starts its task instead of hoarding meat first
+        if (needsFood || cachedFoodScore < settings.getMinimumFoodAllowed() && mod.getPlayer().getFoodData().getFoodLevel() <= 14) {
             needsFood = cachedFoodScore < settings.getFoodUnitsToCollect();
 
             // Only collect if we don't have enough food.

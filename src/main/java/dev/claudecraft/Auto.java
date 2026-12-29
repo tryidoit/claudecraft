@@ -26,6 +26,13 @@ final class Auto {
   private static int lastPlaced;
 
   static boolean active() { return run != null; }
+  /** the task chain now running, so a stall can be told apart from slow work */
+  static String doing() {
+    var c = AltoClef.getInstance() == null || AltoClef.getInstance().getTaskRunner() == null ? null : AltoClef.getInstance().getTaskRunner().getCurrentTaskChain();
+    if (c == null || c.getTasks().isEmpty()) return "";
+    var t = c.getTasks(); String a = String.valueOf(t.get(t.size() - 1));
+    return ": " + (a.length() > 120 ? a.substring(0, 120) : a);
+  }
   static boolean fighting() { return run != null && isFight(run.command()); }
 
   static {
@@ -42,7 +49,7 @@ final class Auto {
     var s = b.getModSettings(); var c = Mod.cfg;
     s.setAutoEat(c.autoEat); s.setMobDefense(c.defend); s.setAutoMLGBucket(c.mlg); s.setDodgeProjectiles(c.dodge); s.setAutoRespawn(c.respawn);
     // the bundled default stops everything to hoard 220 food points; a player keeps a few meals
-    s.setMinimumFoodAllowed(6); s.setFoodUnitsToCollect(40);
+    s.setMinimumFoodAllowed(6); s.setFoodUnitsToCollect(20);
     var bs = BaritoneAPI.getSettings(); bs.chatControl.value = false; bs.prefixControl.value = false; bs.allowInventory.value = true; bs.buildInLayers.value = true; bs.allowPlace.value = true; bs.allowBreak.value = true;
     return b;
   }
