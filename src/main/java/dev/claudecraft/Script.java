@@ -229,7 +229,8 @@ final class Script {
           if (r.startsWith("err")) {
             failures++;
             boolean fatal = r.startsWith("err!");
-            if (host.now() - opStart > 600_000) tries = 0; // ten minutes of work is not the same failure again
+            if (lastFail != 0 && host.now() - lastFail > 600_000) tries = 0; // measured between failures, or a stuck command retries for ever
+            lastFail = host.now(); // ten minutes of work is not the same failure again
             boolean resume = r.contains("time limit") && now - opStart < host.timeout(command);
             if (!fatal && (resume || tries < 2)) { if (!resume) tries++; if (!begin(command, false)) return null; continue; }
             String end = unwind(r.substring(r.startsWith("err!") ? 4 : 3).trim()); if (end != null) return end;
@@ -266,8 +267,10 @@ final class Script {
 
     private void say(String s) { if (said.length() < 1500) said.append(said.length() == 0 ? "" : "; ").append(s); }
 
+    private long lastFail;
+
     private boolean begin(String cmd, boolean fresh) {
-      if (fresh) tries = 0;
+      if (fresh) { tries = 0; lastFail = 0; }
       command = cmd;
       if (!fresh && !host.ready()) { op = new Op() { Op inner; public String tick() { if (inner == null) { if (!host.ready()) return null; inner = host.start(cmd); } return inner.tick(); } public void cancel() { if (inner != null) inner.cancel(); } }; opStart = host.now(); return false; }
       if (fresh) opStart = host.now();
