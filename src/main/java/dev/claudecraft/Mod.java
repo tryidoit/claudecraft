@@ -28,6 +28,7 @@ public class Mod implements ClientModInitializer {
   static final Path HOME = Path.of(System.getProperty("user.home"), ".claudecraft");
   static final ArrayDeque<String> events = new ArrayDeque<>();
   static long lastCall = 0;
+  private static int deadTicks;
   static KeyMapping panic;
   static boolean openMenu, openAi, hint;
 
@@ -74,8 +75,9 @@ public class Mod implements ClientModInitializer {
       if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
       Backup.tick();
       Pvp.reflex();
+      if (client.player == null || !client.player.isDeadOrDying()) deadTicks = 0;
       // ClaudeCraft: altoclef only respawns while its own task runs, so do it for every other job
-      if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && client.player.deathTime > 40 && (Auto.active() || System.currentTimeMillis() - lastCall < 600000)) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
+      if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && ++deadTicks > 40 && (Auto.active() || System.currentTimeMillis() - lastCall < 600000)) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
       if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen && client.player != null && !client.player.isDeadOrDying()) client.gui.setScreen(null); // left over after a quick respawn
       if (Auto.active()) Auto.tick(); else { project(client); rules(client); }
       if (client.player != null && client.player.tickCount % 40 == 0) Awake.set(Auto.active() || cfg.enabled && Project.running());
