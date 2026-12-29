@@ -30,7 +30,7 @@ public class BackupScreen extends Screen {
     List<Path> all = Backup.list();
     int l = width / 2 - 154, rows = Math.max(1, (height - 80) / 22);
     page = Math.min(page, Math.max(0, (all.size() - 1) / rows));
-    addRenderableWidget(new StringWidget(l, 8, 308, 12, Component.literal(note), font));
+    addRenderableWidget(new net.minecraft.client.gui.components.MultiLineTextWidget(l, 4, Component.literal(note), font).setMaxWidth(308).setMaxRows(2));
     if (all.isEmpty()) addRenderableWidget(new StringWidget(l, 30, 308, 12, Component.literal("No backups yet."), font));
     for (int i = 0; i < rows && page * rows + i < all.size(); i++) {
       Path b = all.get(page * rows + i);

@@ -3,7 +3,6 @@ package dev.claudecraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -13,7 +12,7 @@ public class AiScreen extends Screen {
   private EditBox key, model, url;
   AiScreen(Screen parent) { super(Component.literal("ClaudeCraft simple helper")); this.parent = parent; }
 
-  private void text(int y, String s) { addRenderableWidget(new StringWidget(width / 2 - 160, y, 320, 10, Component.literal(s), font)); }
+  private void text(int y, String s) { addRenderableWidget(new net.minecraft.client.gui.components.MultiLineTextWidget(width / 2 - 154, y, Component.literal(s), font).setMaxWidth(308)); }
   private EditBox box(int y, String label, String value) {
     text(y, label);
     EditBox e = new EditBox(font, width / 2 - 154, y + 11, 308, 18, Component.literal(label));
