@@ -28,7 +28,9 @@ final class Edit implements Script.Op {
   private final List<String> said = new ArrayList<>();
   private int history;
   private int depth;
-  private boolean check;
+  private boolean check, dry;
+  /** set while this edit belongs to a project: the plan is kept on disk until it is built */
+  private java.nio.file.Path keep;
 
   Edit(String rest) { this.rest = rest; }
 
@@ -53,9 +55,12 @@ final class Edit implements Script.Op {
     if (builder == null) {
       String key = Mod.memFile().toString() + World.dim();
       if (!key.equals(world)) { world = key; anchors.clear(); undo.clear(); redo.clear(); last = null; }
-      try { plan = compile(); }
+      if (Project.running()) { Project.anchors().forEach(anchors::putIfAbsent); keep = Project.planFile(rest); }
+      try { if (keep != null && java.nio.file.Files.exists(keep)) load(); else plan = compile(); }
       catch (IllegalArgumentException | ArithmeticException | IndexOutOfBoundsException e) { return "err! edit: " + e.getMessage() + (said.isEmpty() ? "" : " (" + String.join("; ", said) + ")") + ", nothing was touched"; }
       catch (java.io.IOException e) { return "err! could not save: " + e.getMessage(); }
+      if (dry) return "=" + materials() + (said.isEmpty() ? "" : "; " + String.join("; ", said));
+      if (keep != null) { Project.saveAnchors(anchors); if (!plan.isEmpty()) store(); }
       if (plan.isEmpty()) return "=" + (said.isEmpty() ? "nothing to change" : String.join("; ", said));
       before = new LinkedHashMap<>();
       plan.keySet().forEach(p -> before.put(p, Mod.mc().level.getBlockState(p)));
@@ -63,7 +68,7 @@ final class Edit implements Script.Op {
       builder = new Builder(plan, flags.contains("replace"), flags.contains("fast"), overwrite);
     }
     String r = builder.tick();
-    if (r != null) { record(); if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
+    if (r != null) { record(); if (keep != null && !r.startsWith("err")) try { java.nio.file.Files.deleteIfExists(keep); } catch (java.io.IOException ignored) { } if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
     return r;
   }
 
@@ -75,6 +80,36 @@ final class Edit implements Script.Op {
     else if (history == 2) { redo.pollFirst(); undo.push(before); }
     else { undo.push(before); redo.clear(); if (undo.size() > 20) undo.removeLast(); last = plan; }
     before = null;
+  }
+
+  private String materials() {
+    StringBuilder b = new StringBuilder("materials for " + plan.size() + " blocks:");
+    Builder.materials(plan).forEach((item, n) -> {
+      int have = Jobs.count(item) + Builder.stored(item);
+      b.append(' ').append(item).append(' ').append(n);
+      if (have > 0) b.append(" (have ").append(Math.min(have, n)).append(')');
+      if (have < n && !Builder.gatherable(item)) b.append(" (CANNOT GATHER)");
+      b.append(',');
+    });
+    return b.substring(0, b.length() - 1);
+  }
+
+  /** one block per line: x y z state-id overwrite */
+  private void store() {
+    if (java.nio.file.Files.exists(keep)) return;
+    StringBuilder b = new StringBuilder();
+    plan.forEach((p, s) -> b.append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ()).append(' ').append(net.minecraft.world.level.block.Block.getId(s)).append(' ').append(overwrite.contains(p) ? 1 : 0).append((char) 10));
+    try { java.nio.file.Files.createDirectories(keep.getParent()); java.nio.file.Files.writeString(keep, b); } catch (java.io.IOException e) { e.printStackTrace(); }
+  }
+
+  private void load() throws java.io.IOException {
+    plan = new LinkedHashMap<>();
+    for (String line : java.nio.file.Files.readAllLines(keep)) {
+      String[] a = line.split(" ");
+      BlockPos p = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+      plan.put(p, net.minecraft.world.level.block.Block.stateById(Integer.parseInt(a[3])));
+      if (a[4].equals("1")) overwrite.add(p);
+    }
   }
 
   private Map<BlockPos, BlockState> compile() throws java.io.IOException {
@@ -208,6 +243,7 @@ final class Edit implements Script.Op {
       case "set" -> { BlockPos p = pos(w.get(1), l); l.set(p, pick(w.get(2), p.getY(), p.getY()).apply(p)); overwrite.add(p); }
       case "verify" -> { if (l.cells.isEmpty()) verify(); else check = true; }
       case "site" -> site(w, l);
+      case "materials" -> dry = true;
       case "undo", "redo" -> throw new IllegalArgumentException(head + " must be the only statement");
       case "replace", "copy", "move", "array", "mirror", "rotate", "shell", "raise", "lower", "smooth", "flatten", "holes", "paint", "noise", "scatter" -> region(w, l);
       default -> blueprint(w, l);

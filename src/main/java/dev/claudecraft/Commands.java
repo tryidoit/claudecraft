@@ -34,7 +34,10 @@ final class Commands {
           .executes(c -> run((e[1] + " " + args(e[0], StringArgumentType.getString(c, "args"))).trim())));
         root.then(node);
       }
-      root.then(ClientCommands.literal("stop").executes(c -> { Mod.mc().execute(() -> { Auto.stop("stopped by player"); Bot.stop("stopped by player"); Mod.say("Stopped."); }); return 1; }));
+      root.then(ClientCommands.literal("stop").executes(c -> { Mod.mc().execute(() -> { Project.pause(); Auto.stop("stopped by player"); Bot.stop("stopped by player"); Mod.say("Stopped."); }); return 1; }));
+      root.then(ClientCommands.literal("project").executes(c -> { Mod.mc().execute(() -> Mod.say(Project.status())); return 1; })
+        .then(ClientCommands.literal("resume").executes(c -> { Mod.mc().execute(() -> Mod.say(Project.resume())); return 1; }))
+        .then(ClientCommands.literal("clear").executes(c -> { Mod.mc().execute(() -> Mod.say(Project.clear())); return 1; })));
       root.then(ClientCommands.literal("inventory").executes(c -> { Mod.mc().execute(() -> Inventories.list(0)); return 1; })
         .then(ClientCommands.literal("page").then(ClientCommands.argument("n", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
           .executes(c -> { int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "n"); Mod.mc().execute(() -> Inventories.list(n - 1)); return 1; })))

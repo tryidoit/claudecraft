@@ -296,7 +296,8 @@ final class Jobs implements Script.Host {
 
   public long timeout(String command) {
     String v = command.split(" +")[0];
-    if (v.equals("gamer") || v.equals("follow") || v.equals("idle")) return 24 * 3600_000L;
+    if (v.equals("gamer") || v.equals("follow") || v.equals("idle") || v.equals("edit")) return 24 * 3600_000L;
+    if (v.equals("get") || v.equals("smelt") || v.equals("cook") || v.equals("food") || v.equals("restock")) return 2 * 3600_000L;
     return BOT.contains(v) ? 120_000 : 900_000;
   }
 }

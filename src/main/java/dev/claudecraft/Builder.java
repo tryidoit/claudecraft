@@ -16,6 +16,12 @@ final class Builder implements Script.Op {
   private Iterator<Map.Entry<BlockPos, BlockState>> instant;
   private int settle, retries;
   private boolean noTurbo;
+  /** survival: the slice of the plan being supplied and built now */
+  private Map<BlockPos, BlockState> batch;
+  private int batchStart, stalls;
+  private Script.Op travel;
+  /** inventory stacks of material one slice may need, leaving room for tools, food and scaffolding */
+  private static final int SLOTS = Integer.getInteger("cc.slots", 20);
   private Script.Op gather;
   private boolean started, building;
   private long startAt;
@@ -95,15 +101,88 @@ final class Builder implements Script.Op {
       }
       build(); return null;
     }
-    List<String> missing = new ArrayList<>(), gets = new ArrayList<>();
-    need.forEach((item, n) -> { int short_ = n - Jobs.count(item); if (short_ > 0) { missing.add(item + " x" + short_); gets.add("get " + item + " " + short_); } });
-    if (gets.isEmpty()) build();
-    else if (Mod.cfg.gather) { int[] i = {0}; gather = Jobs.seq(last -> last.startsWith("err") ? new Jobs.Done(last) : i[0] < gets.size() ? Jobs.union(gets.get(i[0]++)) : new Jobs.Done("ok")); }
-    else return "err! missing " + String.join(", ", missing);
+    String cannot = cannot(plan);
+    if (cannot != null) return "err! cannot gather " + cannot + "; change those blocks or stock them in a chest you have opened, nothing was touched";
+    return nextSlice();
+  }
+
+  /** items one block costs: the upper half of a door or the head of a bed is free */
+  static int cost(BlockState s) {
+    if (s.isAir() || s.getBlock().asItem() == net.minecraft.world.item.Items.AIR) return 0;
+    var h = net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+    if (s.hasProperty(h) && s.getValue(h) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) return 0;
+    var bed = net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART;
+    if (s.hasProperty(bed) && s.getValue(bed) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) return 0;
+    var slab = net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE;
+    return s.hasProperty(slab) && s.getValue(slab) == net.minecraft.world.level.block.state.properties.SlabType.DOUBLE ? 2 : 1;
+  }
+
+  static String item(BlockState s) { return BuiltInRegistries.ITEM.getKey(s.getBlock().asItem()).getPath(); }
+
+  /** items still needed to finish the plan */
+  static Map<String, Integer> materials(Map<BlockPos, BlockState> cells) {
+    Map<String, Integer> need = new TreeMap<>();
+    for (var e : cells.entrySet())
+      if (cost(e.getValue()) > 0 && !matches(Mod.mc().level.getBlockState(e.getKey()), e.getValue())) need.merge(item(e.getValue()), cost(e.getValue()), Integer::sum);
+    return need;
+  }
+
+  static int stored(String item) { int n = 0; for (var h : Stock.find(item, true)) n += h.count(); return n; }
+
+  static boolean gatherable(String item) { return adris.altoclef.TaskCatalogue.taskExists(item); }
+
+  /** materials that are neither carried, stored, nor something the bot knows how to get */
+  private static String cannot(Map<BlockPos, BlockState> cells) {
+    List<String> out = new ArrayList<>();
+    materials(cells).forEach((item, n) -> { if (!gatherable(item) && Jobs.count(item) + stored(item) < n) out.add(item + " x" + n); });
+    return out.isEmpty() ? null : String.join(", ", out);
+  }
+
+  /** picks the next bottom-up slice that fits in the inventory, then supplies and builds it */
+  private String nextSlice() {
+    List<BlockPos> left = new ArrayList<>();
+    for (var e : plan.entrySet()) if (!matches(Mod.mc().level.getBlockState(e.getKey()), e.getValue())) left.add(e.getKey());
+    if (left.isEmpty()) return end();
+    left.sort(Comparator.<BlockPos>comparingInt(q -> q.getY()).thenComparingInt(q -> q.getX() >> 3).thenComparingInt(q -> q.getZ() >> 3).thenComparingInt(q -> q.getX()));
+    batch = new LinkedHashMap<>();
+    Map<String, Integer> need = new TreeMap<>();
+    int stacks = 0;
+    for (BlockPos q : left) {
+      BlockState s = plan.get(q);
+      int c = cost(s);
+      if (c > 0) {
+        String item = item(s);
+        int max = new ItemStack(s.getBlock().asItem()).getMaxStackSize();
+        int had = need.getOrDefault(item, 0);
+        int more = (had + c + max - 1) / max - (had + max - 1) / max;
+        if (stacks + more > SLOTS && !batch.isEmpty()) break;
+        stacks += more;
+        need.put(item, had + c);
+      }
+      batch.put(q, s);
+    }
+    batchStart = placed();
+    Deque<String> wants = new ArrayDeque<>(need.keySet());
+    Set<String> fetched = new HashSet<>();
+    gather = Jobs.seq(last -> {
+      if (last.startsWith("err") && !last.contains("opened containers")) return new Jobs.Done(last);
+      while (!wants.isEmpty()) {
+        String item = wants.peek();
+        int lack = need.get(item) - Jobs.count(item);
+        if (lack <= 0) { wants.poll(); continue; }
+        int have = stored(item);
+        if (have > 0 && fetched.add(item)) return Work.op(new String[] {"fetch", item, "" + Math.min(lack, have)});
+        wants.poll();
+        if (!Mod.cfg.gather) return new Jobs.Done("err! missing " + item + " x" + lack);
+        return Jobs.union("get " + item + " " + lack);
+      }
+      return new Jobs.Done("ok");
+    });
     return null;
   }
 
   private void build() {
+    Map<BlockPos, BlockState> plan = batch != null ? batch : this.plan;
     int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
     for (BlockPos p : plan.keySet()) {
       x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
@@ -131,8 +210,21 @@ final class Builder implements Script.Op {
   }
 
   @Override public String tick() {
-    if (!started) { started = true; return begin(); }
+    if (!started) {
+      started = true;
+      BlockPos unseen = null;
+      for (BlockPos q : plan.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { unseen = q; break; }
+      // a resumed or far off build: walk there first so the blocks can be read
+      if (unseen != null) { travel = Jobs.go("" + unseen.getX() + " " + unseen.getZ()); return null; }
+      return begin();
+    }
     if (instant != null) return instantTick();
+    if (travel != null) {
+      String r = travel.tick();
+      if (r == null) return null;
+      travel = null;
+      return r.startsWith("err") ? r : begin();
+    }
     if (gather != null) {
       String r = gather.tick();
       if (r == null) return null;
@@ -152,8 +244,15 @@ final class Builder implements Script.Op {
     var bp = BaritoneAPI.getProvider().getPrimaryBaritone().getBuilderProcess();
     int n = placed(); Auto.placedCount = n;
     if (bp.isPaused() && retries++ < 2) { bp.onLostControl(); build(); return null; }
+    if (bp.isPaused() && batch != null && placed() > batchStart) { bp.onLostControl(); retries = 0; building = false; return nextSlice(); }
     if (bp.isPaused()) { String found = replace ? null : obstacles(); cancel(); return found != null ? "err! blocked: " + found : "err! build paused: missing materials or unreachable, " + n + "/" + plan.size() + " placed"; }
-    return bp.isActive() ? null : end();
+    if (bp.isActive()) return null;
+    if (batch == null) return end();
+    // slice finished: stop if two slices in a row placed nothing
+    stalls = placed() > batchStart ? 0 : stalls + 1;
+    if (stalls >= 2) return end();
+    retries = 0; building = false;
+    return nextSlice();
   }
 
   /** sets blocks on the integrated server, a few thousand a tick */
@@ -169,6 +268,7 @@ final class Builder implements Script.Op {
 
   @Override public void cancel() {
     if (gather != null) gather.cancel();
+    if (travel != null) travel.cancel();
     Turbo.stop();
     BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
     Backup.releaseSoon();

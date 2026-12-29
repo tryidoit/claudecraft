@@ -1,0 +1,164 @@
+package dev.claudecraft;
+
+import com.google.gson.*;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+
+/** A long job made of named stages, saved per world so it carries on without the AI and after a restart. */
+final class Project {
+  private static final long[] RETRY_MS = {60_000, 300_000, 900_000};
+  private static JsonObject data;
+  private static Path loaded;
+  private static long waitUntil;
+
+  private static Path file() { Path m = Mod.memFile(); return m.resolveSibling(m.getFileName().toString().replace(".json", ".project.json")); }
+
+  private static JsonObject data() {
+    Path f = file();
+    if (!f.equals(loaded)) {
+      loaded = f; waitUntil = System.currentTimeMillis() + 10_000;
+      try { data = JsonParser.parseString(Files.readString(f)).getAsJsonObject(); } catch (Exception e) { data = null; }
+      if (data != null && state().equals("running")) Mod.say("Resuming project " + data.get("name").getAsString() + ". /cc stop pauses it.");
+    }
+    return data;
+  }
+
+  private static void save() {
+    try {
+      Files.createDirectories(loaded.getParent());
+      Path tmp = loaded.resolveSibling(loaded.getFileName() + ".tmp");
+      Files.writeString(tmp, Mod.GSON.toJson(data));
+      Files.move(tmp, loaded, StandardCopyOption.REPLACE_EXISTING);
+    } catch (Exception e) { e.printStackTrace(); }
+  }
+
+  private static String state() { return data.get("state").getAsString(); }
+  private static JsonArray stages() { return data.getAsJsonArray("stages"); }
+  static boolean running() { return data() != null && state().equals("running"); }
+
+  static String start(String name, JsonArray stages) {
+    if (stages == null || stages.isEmpty()) return "err give stages: [{name, do, optional}]";
+    JsonArray list = new JsonArray();
+    for (var e : stages) {
+      JsonObject in = e.getAsJsonObject(), s = new JsonObject();
+      if (!in.has("do")) return "err every stage needs a do program";
+      String program = in.get("do").getAsString();
+      try { Script.parse(program); } catch (RuntimeException x) { return "err stage " + (list.size() + 1) + ": " + x.getMessage() + ", nothing was started"; }
+      s.addProperty("name", in.has("name") ? in.get("name").getAsString() : "stage" + (list.size() + 1));
+      s.addProperty("do", program);
+      s.addProperty("optional", in.has("optional") && in.get("optional").getAsBoolean());
+      s.addProperty("status", "todo"); s.addProperty("tries", 0);
+      list.add(s);
+    }
+    if (running()) Auto.stop("replaced");
+    clear();
+    data = new JsonObject(); data.addProperty("name", name); data.addProperty("state", "running"); data.add("stages", list); data.add("anchors", new JsonObject());
+    waitUntil = 0; save();
+    return "started project " + name + ", " + list.size() + " stages. It runs on its own and resumes after a restart once the world is open again; no need to wait or poll.";
+  }
+
+  static String status() {
+    if (data() == null) return "no project";
+    int done = 0; StringBuilder b = new StringBuilder();
+    for (var e : stages()) {
+      JsonObject s = e.getAsJsonObject(); String st = s.get("status").getAsString();
+      if (st.equals("done")) { done++; continue; }
+      if (st.equals("todo") && !s.has("error")) continue;
+      b.append(Mod.NL).append(s.get("name").getAsString()).append(' ').append(st);
+      if (s.has("error")) b.append(": ").append(s.get("error").getAsString());
+    }
+    return "project " + data.get("name").getAsString() + " " + state() + ", " + done + "/" + stages().size() + " stages done" + b;
+  }
+
+  static String pause() {
+    if (data() == null) return "no project";
+    if (state().equals("running")) { data.addProperty("state", "paused"); save(); Auto.stop("stopped"); }
+    return status();
+  }
+
+  static String resume() {
+    if (data() == null) return "no project";
+    for (var e : stages()) { JsonObject s = e.getAsJsonObject(); if (!s.get("status").getAsString().equals("done")) { s.addProperty("status", "todo"); s.addProperty("tries", 0); s.remove("error"); } }
+    data.addProperty("state", "running"); waitUntil = 0; save();
+    return status();
+  }
+
+  static String clear() {
+    if (data() == null) return "no project";
+    if (state().equals("running")) { data.addProperty("state", "paused"); Auto.stop("stopped"); }
+    try { Files.deleteIfExists(loaded); for (Path p : plans()) Files.deleteIfExists(p); } catch (Exception e) { e.printStackTrace(); }
+    data = null;
+    return "project cleared";
+  }
+
+  /** called a few times a second while nothing else runs */
+  static void tick() {
+    if (!running() || System.currentTimeMillis() < waitUntil) return;
+    if (Backup.needed()) { waitUntil = System.currentTimeMillis() + 5000; Backup.make(err -> {}); return; }
+    for (var e : stages()) {
+      JsonObject s = e.getAsJsonObject();
+      if (!s.get("status").getAsString().equals("todo")) continue;
+      World.anchor();
+      Auto.start(s.get("do").getAsString(), "project:" + s.get("name").getAsString(), null);
+      return;
+    }
+    boolean failed = false;
+    for (var e : stages()) failed |= e.getAsJsonObject().get("status").getAsString().equals("failed");
+    data.addProperty("state", "done"); save();
+    String end = "project " + data.get("name").getAsString() + (failed ? " finished with skipped stages" : " finished");
+    Mod.event(end); Mod.say(end);
+  }
+
+  /** the outcome of a stage, from Auto */
+  static void finished(String stage, String head) {
+    if (data() == null || head.startsWith("replaced")) return;
+    for (var e : stages()) {
+      JsonObject s = e.getAsJsonObject();
+      if (!s.get("name").getAsString().equals(stage) || !s.get("status").getAsString().equals("todo")) continue;
+      if (head.startsWith("ok")) { s.addProperty("status", "done"); s.remove("error"); }
+      else if (head.startsWith("stopped")) data.addProperty("state", "paused");
+      else {
+        int tries = s.get("tries").getAsInt();
+        s.addProperty("tries", tries + 1);
+        s.addProperty("error", head.length() > 200 ? head.substring(0, 200) : head);
+        if (tries < RETRY_MS.length) waitUntil = System.currentTimeMillis() + RETRY_MS[tries];
+        else {
+          s.addProperty("status", "failed");
+          if (!s.get("optional").getAsBoolean()) { data.addProperty("state", "blocked"); Mod.say("Project blocked at " + stage + "."); }
+        }
+        Mod.event("project stage " + stage + " " + head);
+      }
+      save();
+      return;
+    }
+  }
+
+  // ---------- what an edit needs to carry on after a restart ----------
+
+  static void saveAnchors(Map<String, BlockPos> anchors) {
+    if (data() == null) return;
+    JsonObject a = new JsonObject();
+    anchors.forEach((k, p) -> { JsonArray v = new JsonArray(); v.add(p.getX()); v.add(p.getY()); v.add(p.getZ()); a.add(k, v); });
+    data.add("anchors", a); save();
+  }
+
+  static Map<String, BlockPos> anchors() {
+    Map<String, BlockPos> out = new HashMap<>();
+    if (data() != null && data.has("anchors")) for (var e : data.getAsJsonObject("anchors").entrySet()) {
+      var v = e.getValue().getAsJsonArray(); out.put(e.getKey(), new BlockPos(v.get(0).getAsInt(), v.get(1).getAsInt(), v.get(2).getAsInt()));
+    }
+    return out;
+  }
+
+  private static List<Path> plans() throws java.io.IOException {
+    String prefix = loaded.getFileName().toString().replace(".project.json", ".plan-");
+    if (!Files.isDirectory(loaded.getParent())) return List.of();
+    try (var s = Files.list(loaded.getParent())) { return s.filter(p -> p.getFileName().toString().startsWith(prefix)).toList(); }
+  }
+
+  static Path planFile(String edit) {
+    data();
+    return loaded.resolveSibling(loaded.getFileName().toString().replace(".project.json", ".plan-") + Integer.toHexString((World.dim() + edit).hashCode()));
+  }
+}

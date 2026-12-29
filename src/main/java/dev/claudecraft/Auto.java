@@ -16,6 +16,8 @@ final class Auto {
   private static final ArrayDeque<String> log = new ArrayDeque<>();
   private static Consumer<String> waiter;
   private static long start, deadline, progressAt, alertAt;
+  /** how long the current call asked to wait, in seconds; 0 means the setting */
+  static int callWait;
   private static net.minecraft.core.BlockPos lastPos;
   private static Map<String, Integer> startInv, sentInv, lastInv;
   private static int ticks;
@@ -39,6 +41,8 @@ final class Auto {
     AltoClef b = AltoClef.getInstance(); b.ensureInitialized();
     var s = b.getModSettings(); var c = Mod.cfg;
     s.setAutoEat(c.autoEat); s.setMobDefense(c.defend); s.setAutoMLGBucket(c.mlg); s.setDodgeProjectiles(c.dodge); s.setAutoRespawn(c.respawn);
+    // the bundled default stops everything to hoard 220 food points; a player keeps a few meals
+    s.setMinimumFoodAllowed(6); s.setFoodUnitsToCollect(40);
     var bs = BaritoneAPI.getSettings(); bs.chatControl.value = false; bs.prefixControl.value = false; bs.allowInventory.value = true; bs.buildInLayers.value = true; bs.allowPlace.value = true; bs.allowBreak.value = true;
     return b;
   }
@@ -55,7 +59,7 @@ final class Auto {
 
   private static void await(Consumer<String> cb) {
     if (waiter != null) waiter.accept("superseded");
-    waiter = cb; deadline = System.currentTimeMillis() + Math.max(10, Math.min(230, Mod.cfg.wait)) * 1000L;
+    waiter = cb; deadline = System.currentTimeMillis() + Math.max(10, Math.min(170, callWait > 0 ? callWait : Mod.cfg.wait)) * 1000L;
   }
 
   private static void reply(String s) { if (waiter != null) { var w = waiter; waiter = null; w.accept(s); } }
@@ -120,7 +124,9 @@ final class Auto {
     String name = rule; run = null;
     adris.altoclef.chains.MobDefenseChain.fightOrdered = false;
     Backup.releaseSoon();
+    if (name != null && name.startsWith("project:")) Project.finished(name.substring(8), head);
     if (waiter != null) reply(lastReport);
+    else if (name != null && name.startsWith("project:")) { }
     else if (bad) Mod.event((name == null ? "job " : "rule " + name + " ") + lastReport);
     else if (name == null) Mod.event("job " + lastReport);
   }
@@ -162,7 +168,7 @@ final class Auto {
     else if (p.getHealth() <= 6) alert("low health");
     var now = inv();
     String cmd = run.command().split(" +")[0];
-    boolean patient = Set.of("wait", "sleep", "follow", "idle", "gamer", "get", "smelt", "cook", "food").contains(cmd);
+    boolean patient = Set.of("wait", "sleep", "follow", "idle", "gamer", "edit", "get", "smelt", "cook", "food").contains(cmd);
     if (p.blockPosition().distSqr(lastPos) > 4 || !now.equals(lastInv) || placedCount != lastPlaced || Bot.mining) { progressAt = t; lastPos = p.blockPosition(); lastInv = now; lastPlaced = placedCount; }
     else if (t - progressAt > (patient ? 240_000 : 60_000)) { run.fail("err stuck: no progress"); progressAt = t; }
     if (waiter != null && t > deadline) reply(progress());

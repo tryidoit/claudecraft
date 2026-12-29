@@ -35,6 +35,7 @@ Paste this into an AI with terminal access:
 | `status` | state, nearby entities, saved places, rules |
 | `do` | a whole program in one call: actions, long tasks, loops, conditions, macros, standing rules |
 | `edit` | a whole build or terrain change in one call |
+| `project` | long staged work that runs without the AI |
 | `look` | blocks around you or between two corners, block states, only what changed |
 | `find`, `inv`, `shot` | search, inventory, screenshot |
 
@@ -45,6 +46,12 @@ walls ^`3,0 `9,3,6 oak_planks as hut; roof hut+0,4,0 hut.max+0,1,0 spruce_stairs
 ```
 
 **Instant build** (Settings > Claude, off by default, creative singleplayer only) sets blocks directly.
+
+## Long projects
+
+For big or overnight work the AI sends a project once: named stages, each an ordinary `do` program. The mod runs them in order, retries failures after 1, 5 and 15 minutes, saves progress per world and carries on after a restart once you open the world again. The chat does not need to stay open. In survival, builds gather materials in inventory sized slices. `/cc project` shows progress, `/cc project resume` retries, `/cc stop` or **K** pauses. On a Mac the computer is kept from idle sleeping while work runs; keep it plugged in with the lid open.
+
+This is new: gathering can still stall on some terrain, and shulker boxes and elytra cannot be collected yet. See [docs/roadmap.md](docs/roadmap.md).
 
 ## PvP and independence
 

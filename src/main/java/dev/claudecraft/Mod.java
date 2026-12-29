@@ -74,7 +74,8 @@ public class Mod implements ClientModInitializer {
       if (BackupScreen.pending != null) { var run = BackupScreen.pending; BackupScreen.pending = null; run.run(); }
       Backup.tick();
       Pvp.reflex();
-      if (Auto.active()) Auto.tick(); else rules(client);
+      if (Auto.active()) Auto.tick(); else { project(client); rules(client); }
+      if (client.player != null && client.player.tickCount % 40 == 0) Awake.set(Auto.active() || cfg.enabled && Project.running());
       Bot.tick();
     });
     net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
@@ -122,7 +123,7 @@ public class Mod implements ClientModInitializer {
       if (!cfg.enabled) { f.complete(text("The player has stopped Claude (stop key or settings). Wait for them.")); return; }
       if (mc().player == null || mc().level == null) { f.complete(text("Not in a world.")); return; }
       if (!mc().hasSingleplayerServer() && !cfg.multiplayer) { f.complete(text("Multiplayer is off. The player can allow it in Mod Menu > ClaudeCraft.")); return; }
-      boolean changes = !a.has("help") && (tool.equals("do") && !str(a, "run", "").isBlank() || tool.equals("edit"));
+      boolean changes = !a.has("help") && (tool.equals("project") && Set.of("start", "resume").contains(str(a, "action", "")) || tool.equals("do") && !str(a, "run", "").isBlank() || tool.equals("edit"));
       if (changes && Backup.needed()) { Backup.make(err -> { if (f.isDone()) return; if (err == null) dispatch(tool, a, fresh, f); else f.complete(text("err no world backup, so nothing was done: " + err)); }); return; }
       if (focus == null) focus = mc().options.pauseOnLostFocus;
       mc().options.pauseOnLostFocus = false;
@@ -130,7 +131,19 @@ public class Mod implements ClientModInitializer {
       World.anchor();
       String pre = fresh && !tool.equals("status") ? World.status() + memory() + NL : "";
       if (a.has("help")) { f.complete(text(Tools.help(str(a, "help", "")))); return; }
+      Auto.callWait = num(a, "wait", 0);
       switch (tool) {
+        case "project" -> {
+          String action = str(a, "action", "status");
+          String r = switch (action) {
+            case "start" -> Project.start(str(a, "name", "project"), a.has("stages") ? a.getAsJsonArray("stages") : null);
+            case "pause" -> Project.pause();
+            case "resume" -> Project.resume();
+            case "clear" -> Project.clear();
+            default -> Project.status();
+          };
+          f.complete(text(pre + r + drain()));
+        }
         case "status" -> f.complete(text(World.status() + memory() + (Auto.active() ? NL + "job running (do with empty run waits)" : "") + drain()));
         case "look" -> f.complete(text(pre + (region(a) ? region(a, num(a, "r", 8)) + drain() : (a.has("far") ? World.far(num(a, "far", 25)) : World.look(Math.min(32, num(a, "r", 8)), num(a, "up", cfg.vertical), num(a, "down", cfg.vertical))) + drain())));
         case "find" -> { String q = str(a, "q", ""), stored = q.isEmpty() ? "" : Stock.where(q); f.complete(text(pre + World.find(q, num(a, "n", 8)) + (stored.isEmpty() ? "" : NL + stored) + drain())); }
@@ -190,6 +203,16 @@ public class Mod implements ClientModInitializer {
     }
     return b.toString().trim();
   }
+  private static int projectTicks;
+  /** a saved project carries on by itself, with or without an AI connected */
+  static void project(Minecraft client) {
+    if (++projectTicks % 20 != 0 || !cfg.enabled || client.player == null || client.level == null || !Bot.idle()) return;
+    if (!client.hasSingleplayerServer() && !cfg.multiplayer || !Project.running()) return;
+    if (focus == null) focus = client.options.pauseOnLostFocus;
+    client.options.pauseOnLostFocus = false;
+    Project.tick();
+  }
+
   private static int idleTicks;
   private static Jobs ruleHost;
   /** standing rules run while nothing else does, with or without an AI connected */
