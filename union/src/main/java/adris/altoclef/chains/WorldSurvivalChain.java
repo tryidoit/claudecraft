@@ -315,7 +315,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (mod.getModSettings().shouldAvoidDrowning()
                 && ((mod.getPlayer().isUnderWater()
                         // in open water jump alone surfaces and the mining task keeps running
-                        && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply() / (openAbove(mod) ? 5 : 2))
+                        && mod.getPlayer().getAirSupply() < getAirLimit(mod))
                     || (mainTask instanceof GetToAirTask && !mainTask.isFinished()))) {
             setTask(new GetToAirTask());
             return 100;
@@ -408,14 +408,24 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return Float.NEGATIVE_INFINITY;
     }
 
-    /** Only water, then air, over the head: holding jump is enough to breathe. */
-    private static boolean openAbove(AltoClef mod) {
+    /** Water blocks between the eyes and air, or -1 when something solid is in the way. */
+    private static int depthToAir(AltoClef mod) {
         BlockPos p = BlockPos.containing(mod.getPlayer().getEyePosition());
-        for (int i = 0; i < 8; i++, p = p.above()) {
-            if (!mod.getWorld().getBlockState(p).getCollisionShape(mod.getWorld(), p).isEmpty()) return false;
-            if (mod.getWorld().getFluidState(p).isEmpty()) return true;
+        for (int i = 0; i < 40; i++, p = p.above()) {
+            if (!mod.getWorld().getBlockState(p).getCollisionShape(mod.getWorld(), p).isEmpty()) return -1;
+            if (mod.getWorld().getFluidState(p).isEmpty()) return i;
         }
-        return false;
+        return -1;
+    }
+
+    /** Air needed to get up: about eight ticks a block while holding jump, plus three seconds spare. */
+    private static int riseAir(int depth) {
+        return depth * 8 + 60;
+    }
+
+    private static int getAirLimit(AltoClef mod) {
+        int depth = depthToAir(mod), max = mod.getPlayer().getMaxAirSupply();
+        return depth < 0 ? max / 2 : Math.max(max / 5, riseAir(depth));
     }
 
     private void handleDrowning(AltoClef mod) {
@@ -450,7 +460,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
                         || System.currentTimeMillis() - adris.altoclef.control.PlayerExtraController.lastBreakProgressMs < 3000;
                 // breath cycle while mining: sink and dig until 40 percent, then float up until full
                 int max = mod.getPlayer().getMaxAirSupply();
-                int enough = mining && !wasAvoidingDrowning ? max * 2 / 5 : max;
+                int depth = depthToAir(mod);
+                int enough = mining && !wasAvoidingDrowning ? Math.max(max / 3, riseAir(Math.max(depth, 0)) + 30) : max;
                 if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < enough) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);

@@ -184,6 +184,7 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
     private final MovementProgressChecker stuckCheck = new MovementProgressChecker();
     private final MovementProgressChecker _moveChecker = new MovementProgressChecker();
     private final BlockPos pos;
+    private final AirPocket airPocket = new AirPocket();
     Block[] annoyingBlocks = new Block[]{
             Blocks.VINE,
             Blocks.NETHER_SPROUTS,
@@ -464,6 +465,11 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
         dbTick++;
         AltoClef mod = AltoClef.getInstance();
         kaptainwutax.tungsten.render.RouteOverlay.noteTarget(pos);
+        Task pocket = airPocket.step(mod, pos);
+        if (pocket != null) {
+            setDebugState("Making an air pocket");
+            return pocket;
+        }
         // IS THE BLOCK STILL THERE? The reach ray was measured hitting NOTHING (MISS) 5142 times
         // in one run, which is what aiming at an empty cell looks like. If the log has already
         // been felled, every downstream symptom follows: no reach, no swing, no movement, the
