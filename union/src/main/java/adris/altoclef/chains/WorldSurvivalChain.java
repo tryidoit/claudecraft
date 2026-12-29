@@ -314,7 +314,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // the oxygen supply for reaching air, and keep the escape until refilled.
         if (mod.getModSettings().shouldAvoidDrowning()
                 && ((mod.getPlayer().isUnderWater()
-                        && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply() / 2)
+                        // in open water jump alone surfaces and the mining task keeps running
+                        && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply() / (openAbove(mod) ? 5 : 2))
                     || (mainTask instanceof GetToAirTask && !mainTask.isFinished()))) {
             setTask(new GetToAirTask());
             return 100;
@@ -407,6 +408,16 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return Float.NEGATIVE_INFINITY;
     }
 
+    /** Only water, then air, over the head: holding jump is enough to breathe. */
+    private static boolean openAbove(AltoClef mod) {
+        BlockPos p = BlockPos.containing(mod.getPlayer().getEyePosition());
+        for (int i = 0; i < 8; i++, p = p.above()) {
+            if (!mod.getWorld().getBlockState(p).getCollisionShape(mod.getWorld(), p).isEmpty()) return false;
+            if (mod.getWorld().getFluidState(p).isEmpty()) return true;
+        }
+        return false;
+    }
+
     private void handleDrowning(AltoClef mod) {
         // Swim
         boolean avoidedDrowning = false;
@@ -435,8 +446,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
             // fire in that case, exactly as before.
             if (!Nav.isExecutingRoute()) {
                 // while mining underwater, finish the swing on half a breath instead of bobbing at every bubble
-                boolean mining = System.currentTimeMillis() < kaptainwutax.tungsten.TungstenModDataContainer.minerMineUntilMs;
-                int enough = mining && !wasAvoidingDrowning ? mod.getPlayer().getMaxAirSupply() / 2 : mod.getPlayer().getMaxAirSupply();
+                boolean mining = System.currentTimeMillis() < kaptainwutax.tungsten.TungstenModDataContainer.minerMineUntilMs
+                        || System.currentTimeMillis() - adris.altoclef.control.PlayerExtraController.lastBreakProgressMs < 3000;
+                // breath cycle while mining: sink and dig until 40 percent, then float up until full
+                int max = mod.getPlayer().getMaxAirSupply();
+                int enough = mining && !wasAvoidingDrowning ? max * 2 / 5 : max;
                 if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < enough) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);
