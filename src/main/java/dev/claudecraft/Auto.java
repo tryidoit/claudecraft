@@ -183,7 +183,7 @@ final class Auto {
     if (cracking != null && !cracking.equals(now)) {
       // breaking the same cell again and again (place, break, place) is not an achievement
       if (Nav.state(cracking).isAir()) achieved |= broken.add(cracking.asLong());
-      else if (cracked > 0.25) { System.out.println("[ClaudeCraft] break dropped " + cracking.toShortString() + " at " + Math.round(cracked * 100) + "%" + doing()); stubborn = cracking; recover(loop.abandonedBreak(t, cracking.asLong())); }
+      else if (cracked > 0.25 && !Mod.mc().player.isInWater()) { /* not in water: coming up for air is not giving up */ System.out.println("[ClaudeCraft] break dropped " + cracking.toShortString() + " at " + Math.round(cracked * 100) + "%" + doing()); stubborn = cracking; recover(loop.abandonedBreak(t, cracking.asLong())); }
       cracked = 0;
     }
     cracking = now == null ? null : now.immutable();

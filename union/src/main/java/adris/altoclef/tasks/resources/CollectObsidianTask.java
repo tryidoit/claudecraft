@@ -88,6 +88,7 @@ public class CollectObsidianTask extends ResourceTask {
                 || mod.getEntityTracker().itemDropped(Items.OBSIDIAN))) {
             setDebugState("Mining/Collecting obsidian");
             _floodTask = null;
+            _sawObsidianMs = System.currentTimeMillis();
             return new MineAndCollectTask(new ItemTarget(Items.OBSIDIAN, _count),
                     new Block[]{Blocks.OBSIDIAN}, MiningRequirement.DIAMOND).withTargetFilter(lavaSafe);
         }
@@ -100,6 +101,12 @@ public class CollectObsidianTask extends ResourceTask {
             return new TradeWithPiglinsTask(gold_buffer, Items.OBSIDIAN, _count);
         }
 
+        // just broken: the drop is not tracked for a moment, so do not walk off after lava
+        if (System.currentTimeMillis() - _sawObsidianMs < 3000) {
+            setDebugState("Waiting for the obsidian drop");
+            return null;
+        }
+
         // Overworld: make obsidian by flooding a lava lake.
         if (_floodTask == null || _floodTask.isFinished()) {
             _floodTask = new PlaceObsidianFloodTask();
@@ -107,6 +114,8 @@ public class CollectObsidianTask extends ResourceTask {
         setDebugState("Making obsidian by flooding lava");
         return _floodTask;
     }
+
+    private long _sawObsidianMs;
 
     @Override
     protected void onResourceStop(AltoClef mod, Task interruptTask) {

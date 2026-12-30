@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.Arrays;
 
 /** Blocks too slow to mine on one breath (obsidian): a door holds back water, so stand inside one and dig dry. */
-final class AirPocket {
+public final class AirPocket {
     private BlockPos spot;
     private long lastUse;
 
@@ -44,6 +44,8 @@ final class AirPocket {
     /** Returns the preparation still to do, or null when mining may go ahead. */
     /** Set while the pocket is steering the player itself. */
     boolean busy;
+    /** Last time the pocket held keys, so the swim-up reflex leaves them alone. */
+    public static long steeringMs;
 
     void release(AltoClef mod) {
         if (!busy) return;
@@ -76,6 +78,8 @@ final class AirPocket {
         }
         boolean placed = spot != null && mod.getWorld().getBlockState(spot).getBlock() instanceof DoorBlock;
         if (!placed) {
+            // every way out of here but sinkAndPlace must let go of the keys
+            release(mod);
             for (BlockPos p : BlockPos.betweenClosed(target.offset(-2, 0, -2), target.offset(2, 1, 2))) {
                 BlockState door = mod.getWorld().getBlockState(p);
                 if (door.getBlock() instanceof DoorBlock && door.getValue(DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
@@ -111,6 +115,7 @@ final class AirPocket {
     /** Walk over the column, then sneak to sink down it. */
     private void moveOver(AltoClef mod, double far) {
         busy = true;
+        steeringMs = System.currentTimeMillis();
         mod.getInputControls().release(Input.JUMP);
         if (far > 0.08) {
             LookHelper.lookAt(mod, new Vec3(aim(mod, spot).x, mod.getPlayer().getEyeY(), aim(mod, spot).z));

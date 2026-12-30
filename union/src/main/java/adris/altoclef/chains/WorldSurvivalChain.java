@@ -462,7 +462,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 int max = mod.getPlayer().getMaxAirSupply();
                 int depth = depthToAir(mod);
                 int enough = mining && !wasAvoidingDrowning ? Math.max(max / 3, riseAir(Math.max(depth, 0)) + 30) : max;
-                if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < enough) {
+                if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < enough
+                        && (mod.getPlayer().getAirSupply() < max / 4 || System.currentTimeMillis() - adris.altoclef.tasks.construction.AirPocket.steeringMs > 500)) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);
                     //mod.getInputControls().hold(Input.JUMP);
