@@ -69,6 +69,7 @@ public class Mod implements ClientModInitializer {
       if (screen instanceof net.minecraft.client.gui.screens.options.OptionsScreen)
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(net.minecraft.client.gui.components.Button.builder(Component.literal("ClaudeCraft"), b -> client.gui.setScreen(new SettingsScreen(screen))).bounds(4, 4, 80, 20).build());
     });
+    ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(Backup::claim));
     ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(Inventories::resume));
     ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (!Files.exists(Setup.bridge())) hint = true; });
     ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { if (!overlay && !msg.getString().startsWith("[ClaudeCraft]")) event("msg " + msg.getString()); });

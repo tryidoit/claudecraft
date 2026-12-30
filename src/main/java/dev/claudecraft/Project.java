@@ -84,6 +84,7 @@ final class Project {
     return status();
   }
 
+  static void forget() { data = null; loaded = null; }
   static String clear() {
     if (data() == null) return "no project";
     if (state().equals("running")) { data.addProperty("state", "paused"); Auto.stop("stopped"); }

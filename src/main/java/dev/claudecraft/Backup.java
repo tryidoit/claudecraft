@@ -30,6 +30,31 @@ final class Backup {
     return Minecraft.getInstance().getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
   }
 
+  /** memory, project and the rest are filed by folder name: a new world in a reused folder must not inherit them */
+  static void claim() {
+    if (!Minecraft.getInstance().hasSingleplayerServer()) return;
+    try {
+      Path mark = Minecraft.getInstance().getSingleplayerServer().getWorldPath(LevelResource.ROOT).resolve("claudecraft-id");
+      if (!java.nio.file.Files.exists(mark)) java.nio.file.Files.writeString(mark, java.util.UUID.randomUUID().toString().substring(0, 8));
+      String id = java.nio.file.Files.readString(mark).trim();
+      Path mem = Mod.memFile(), dir = mem.getParent();
+      String base = mem.getFileName().toString().replace(".json", "");
+      Path known = dir.resolve(base + ".id");
+      java.nio.file.Files.createDirectories(dir);
+      if (java.nio.file.Files.exists(known)) {
+        String old = java.nio.file.Files.readString(known).trim();
+        if (old.equals(id)) return;
+        List<Path> mine;
+        try (var s = java.nio.file.Files.list(dir)) {
+          mine = s.filter(p -> { String n = p.getFileName().toString(); return n.startsWith(base + ".plan-") || List.of(".json", ".project.json", ".stock.json", ".origin").stream().anyMatch(x -> n.equals(base + x)); }).toList();
+        }
+        for (Path p : mine) java.nio.file.Files.move(p, dir.resolve(base + "~" + old + p.getFileName().toString().substring(base.length())), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Project.forget();
+      }
+      java.nio.file.Files.writeString(known, id);  // a world seen for the first time keeps what is filed
+    } catch (Exception e) { e.printStackTrace(); }
+  }
+
   /** True when the AI is taking over and there is no fresh copy yet. */
   static boolean needed() {
     if (!Minecraft.getInstance().hasSingleplayerServer()) return false;
