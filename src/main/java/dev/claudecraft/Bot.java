@@ -107,6 +107,13 @@ public final class Bot {
       List<Entity> t = threats(6);
       if (!t.isEmpty()) flee(t);
     }
+    // cornered, or caught while fleeing: hit back rather than stand and take it
+    if (active && !Auto.active() && Mod.cfg.flee && (current == null && done == null || fleeing) && !mc.options.keyAttack.isDown() && me().getAttackStrengthScale(0.5f) >= 0.99f)
+      for (Entity e : threats(5)) if (!World.id(e).equals("creeper") && me().isWithinEntityInteractionRange(e, -0.2)) {
+        Inv.weapon(); look(e.getEyePosition()); mc.gameMode.attack(me(), e);
+        me().swing(InteractionHand.MAIN_HAND, me().getMainHandItem().getAttackAnimation(), false);
+        break;
+      }
     if (current == null) {
       if (queue.isEmpty()) {
         if (done != null) { release(); var d = done; done = null; d.accept(results.length() == 0 ? "ok" : results.toString().trim()); }
