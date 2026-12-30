@@ -78,7 +78,10 @@ final class Work {
   /** walks over dropped items near a spot, a few at most */
   private static Script.Op pickup(BlockPos around, int r) {
     Set<Integer> tried = new HashSet<>();
+    int[] wait = {0};
     return Jobs.seq(last -> {
+      // a fresh drop takes a few ticks to show up
+      if (wait[0] == 0) return () -> ++wait[0] < 10 ? null : "ok";
       Entity e = nearest(r * 2, x -> x instanceof ItemEntity && !tried.contains(x.getId()) && x.blockPosition().distSqr(around) <= r * r);
       if (e == null || tried.size() >= 12) return new Jobs.Done("ok");
       tried.add(e.getId());
@@ -307,10 +310,14 @@ final class Work {
       if (item != null ? !Jobs.matches(n, item) : !take && kit(n)) continue;
       int have = st.getCount();
       if (count > 0 && have > count - moved) {
-        for (int to = take ? own : 0; to < (take ? size : own); to++) if (!menu.getSlot(to).hasItem()) {
+        for (int to = take ? own : 0; to < (take ? size : own) && moved < count && !menu.getSlot(s).getItem().isEmpty(); to++) {
+          var there = menu.getSlot(to).getItem();
+          int room = there.isEmpty() ? st.getMaxStackSize() : net.minecraft.world.item.ItemStack.isSameItemSameComponents(there, st) ? there.getMaxStackSize() - there.getCount() : 0;
+          int give = Math.min(room, Math.min(count - moved, menu.getSlot(s).getItem().getCount()));
+          if (give <= 0) continue;
           String from = s < own ? "c" + s : s < size - 9 ? "i" + (s - own + 9) : "h" + (s - size + 10);
           String dest = to < own ? "c" + to : to < size - 9 ? "i" + (to - own + 9) : "h" + (to - size + 10);
-          Inv.move(from, dest, count - moved); moved = count; break;
+          Inv.move(from, dest, give); moved += give;
         }
       } else {
         Inv.shift(s < own ? "c" + s : s < size - 9 ? "i" + (s - own + 9) : "h" + (s - size + 10));
@@ -332,12 +339,13 @@ final class Work {
           if (pl.containerMenu == pl.inventoryMenu) return "err no container opened at " + World.rel(p);
           Stock.clicked(p); step[1] = move(take, item, count); Stock.tick();
           boolean left = false;
-          if (!take && step[1] == 0) for (int s = pl.containerMenu.slots.size() - 36; s < pl.containerMenu.slots.size(); s++) {
+          int size = pl.containerMenu.slots.size(), own = size - 36;
+          if (count == 0 ? step[1] == 0 : step[1] < count) for (int s = take ? 0 : own; s < (take ? own : size); s++) {
             var st = pl.containerMenu.getSlot(s).getItem();
-            left |= !st.isEmpty() && (item != null ? Jobs.matches(Inv.name(st), item) : !kit(Inv.name(st)));
+            left |= !st.isEmpty() && (item != null ? Jobs.matches(Inv.name(st), item) : !take && !kit(Inv.name(st)));
           }
           Inv.close();
-          return left ? "err container full at " + World.rel(p) + ", nothing stored" : "ok";
+          return left ? "err " + (take ? "inventory" : "container") + " full at " + World.rel(p) + ", " + (take ? "took " : "stored ") + step[1] : "ok";
         };
         case 3 -> cmd("close");
         default -> new Jobs.Done("=" + (take ? "took " : "stored ") + step[1] + (item == null ? "" : " " + item));
@@ -363,8 +371,9 @@ final class Work {
     if (boxes.size() < 2) return new Jobs.Done("err! fewer than 2 chests or barrels within " + r);
     Deque<Supplier<Script.Op>> plan = new ArrayDeque<>();
     for (BlockPos p : boxes) plan.add(() -> transfer(p, true, "-", 0));
-    boolean[] planned = {false}; int[] moves = {0};
+    boolean[] planned = {false}; int[] moves = {0, 0}, held = {0};
     return Jobs.seq(last -> {
+      if (planned[0] && last.startsWith("err")) moves[1]++;
       if (plan.isEmpty() && !planned[0]) {
         planned[0] = true;
         Map<String, List<Stock.Hit>> by = new TreeMap<>();
@@ -373,12 +382,13 @@ final class Work {
           var home = Collections.max(e.getValue(), Comparator.comparingInt(Stock.Hit::count));
           for (var h : e.getValue()) if (!h.pos().equals(home.pos())) {
             moves[0]++;
-            plan.add(() -> transfer(h.pos(), true, e.getKey(), 0));
-            plan.add(() -> transfer(home.pos(), false, e.getKey(), 0));
+            // put back only what came out of this chest, never the bot's own of the same kind
+            plan.add(() -> { held[0] = Jobs.count(e.getKey()); return transfer(h.pos(), true, e.getKey(), 0); });
+            plan.add(() -> { int n = Jobs.count(e.getKey()) - held[0]; return n > 0 ? transfer(home.pos(), false, e.getKey(), n) : () -> "ok"; });
           }
         }
       }
-      return plan.isEmpty() ? new Jobs.Done("=sorted, " + moves[0] + " moves in " + boxes.size() + " containers") : plan.poll().get();
+      return plan.isEmpty() ? new Jobs.Done((moves[1] > 0 ? "err! sorted with " + moves[1] + " failed steps, " : "=sorted, ") + moves[0] + " moves in " + boxes.size() + " containers") : plan.poll().get();
     });
   }
 }

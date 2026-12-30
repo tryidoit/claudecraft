@@ -108,6 +108,8 @@ final class Inv {
   static String move(String a, String b, int n) {
     int x = slot(a), y = slot(b); if (x < 0 || y < 0) return "err bad slot";
     if (!me().containerMenu.getSlot(x).hasItem()) return "err " + a + " empty";
+    var from = me().containerMenu.getSlot(x).getItem(); var to = me().containerMenu.getSlot(y).getItem();
+    if (n > 0 && x != y && !to.isEmpty() && !net.minecraft.world.item.ItemStack.isSameItemSameComponents(from, to)) return "err " + b + " holds another item";
     clickSlot(x, 0, ContainerInput.PICKUP);
     if (n > 0) for (int i = 0; i < Math.min(n, 64) && !me().containerMenu.getCarried().isEmpty(); i++) clickSlot(y, 1, ContainerInput.PICKUP);
     else clickSlot(y, 0, ContainerInput.PICKUP);

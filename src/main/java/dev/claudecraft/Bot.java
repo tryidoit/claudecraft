@@ -309,7 +309,8 @@ public final class Bot {
       if (want != null && !want.isAlive()) drop(false);
       if (want == null) {
         for (var e : drops()) if (e.isAlive() && !old.contains(e.getId()) && (want == null || e.distanceTo(me()) < want.distanceTo(me()))) want = e;
-        if (want == null || ++chased > 24) return true;
+        if (want == null) return true;
+        if (++chased > 64) { for (var e : drops()) if (e.isAlive() && !old.contains(e.getId())) left++; want = null; return true; }
       }
       if (push > 0) {
         // arrived but not touching it yet: step straight at it
@@ -329,7 +330,7 @@ public final class Bot {
     }
     public String tick() {
       if (todo.isEmpty() && item == null && ok > 0 && !me().getAbilities().instabuild && !collect()) return null;
-      if (todo.isEmpty() && left > 0 && !hidden.contains("drops")) hidden += " (" + left + " drops out of reach)";
+      if (todo.isEmpty() && left > 0 && !hidden.contains("drops")) hidden += " (" + left + (me().getInventory().getFreeSlot() < 0 ? " drops left, inventory full)" : " drops out of reach)");
       if (todo.isEmpty()) return (ok == 0 && skipped > 0 ? "err " : "ok ") + (item == null ? "mined " : "placed ") + ok + (skipped > 0 ? " skipped " + skipped : "") + hidden;
       BlockPos p = todo.get(0);
       var st = Nav.state(p);
