@@ -169,6 +169,8 @@ final class Script {
     private final Deque<Frame> stack = new ArrayDeque<>();
     private final Map<String, String> vars = new HashMap<>();
     final StringBuilder said = new StringBuilder();
+    /** set while a command is started again after a recovery walk, so it goes on counting instead of starting over */
+    static boolean resuming;
     private Op op; private String command = ""; private long opStart, loopStart; private int tries, idleLoops;
     int steps, failures;
 
@@ -206,7 +208,7 @@ final class Script {
       op = new Op() {
         Op inner;
         public String tick() {
-          if (inner == null) { if (fix.tick() == null || !host.ready()) return null; inner = host.start(cmd); }
+          if (inner == null) { if (fix.tick() == null || !host.ready()) return null; resuming = true; try { inner = host.start(cmd); } finally { resuming = false; } }
           return inner.tick();
         }
         public void cancel() { if (inner != null) inner.cancel(); else fix.cancel(); }

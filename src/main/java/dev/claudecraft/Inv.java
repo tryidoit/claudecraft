@@ -171,8 +171,12 @@ final class Inv {
       }
       if (++st[0] < 6) return null;
       if (!menu.getSlot(0).hasItem() || !name(menu.getSlot(0).getItem()).equals(item)) return "err cannot craft (missing ingredients or needs crafting table open); made " + st[1];
-      st[1] += menu.getSlot(0).getItem().getCount();
+      // count what arrived, not what the result slot offered
+      int had = Jobs.count(item);
       clickSlot(0, 0, ContainerInput.QUICK_MOVE);
+      int got = Jobs.count(item) - had;
+      if (got <= 0) return "err no room for " + item + "; made " + st[1];
+      st[1] += got;
       if (st[1] >= want) return "ok crafted " + st[1] + " " + item;
       st[0] = 0; return null;
     };

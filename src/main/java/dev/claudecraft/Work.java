@@ -26,7 +26,7 @@ final class Work {
         yield t < 12500 && !Mod.mc().level.isThundering() ? new Jobs.Done("=already day") : Jobs.task(new SleepThroughNightTask());
       }
       case "clear" -> Jobs.task(new ClearRegionTask(World.pos(w[1]), World.pos(w[2])));
-      case "kill" -> kill(w[1], arg(w, 2, 1));
+      case "kill" -> kill(w[1], arg(w, 2, 1), String.join(" ", w));
       case "farm" -> farm(arg(w, 1, 16));
       case "breed" -> breed(w[1], arg(w, 2, 1));
       case "light" -> light(Math.min(32, arg(w, 1, 16)));
@@ -35,7 +35,7 @@ final class Work {
       case "chop" -> chop(arg(w, 1, 1));
       case "take", "put" -> transfer(World.pos(w[1]), w[0].equals("take"), w.length > 2 ? w[2] : null, arg(w, 3, 0));
       case "where" -> { String r = Stock.where(w[1]); yield new Jobs.Done("=" + (r.isEmpty() ? "no opened container has " + w[1] : r)); }
-      case "fetch" -> fetch(w[1], arg(w, 2, 1));
+      case "fetch" -> fetch(w[1], arg(w, 2, 1), String.join(" ", w));
       case "restock" -> {
         int[] i = {1};
         yield Jobs.seq(last -> {
@@ -44,7 +44,7 @@ final class Work {
             String item = w[i[0]]; int n = Integer.parseInt(w[i[0] + 1]); i[0] += 2;
             int need = n - Jobs.count(item);
             if (need <= 0) continue;
-            return Stock.find(item, true).isEmpty() ? Jobs.union("get " + item + " " + need) : fetch(item, need);
+            return Stock.find(item, true).isEmpty() ? Jobs.union("get " + item + " " + need) : fetch(item, need, "restock " + item + " " + need);
           }
           return new Jobs.Done("ok");
         });
@@ -89,13 +89,17 @@ final class Work {
     });
   }
 
-  private static Script.Op kill(String mob, int n) {
-    int[] killed = {0}; BlockPos[] last = {null}; int[] stage = {0}, at = {0}; Set<Integer> skip = new HashSet<>();
+  /** progress of kill and fetch, by command, for a restart after a recovery walk */
+  private static final java.util.Map<String, Integer> CARRIED = new java.util.HashMap<>();
+
+  private static Script.Op kill(String mob, int n, String key) {
+    if (!Script.Run.resuming) CARRIED.remove(key);
+    int[] killed = {CARRIED.getOrDefault(key, 0)}; BlockPos[] last = {null}; int[] stage = {0}, at = {0}; Set<Integer> skip = new HashSet<>();
     return Jobs.seq(r -> {
       if (stage[0] == 1) {
         // one mob we cannot get at is no reason to give up on the rest
         if (r.startsWith("err")) { stage[0] = 0; skip.add(at[0]); if (r.contains("low health") || skip.size() > 4) return new Jobs.Done(r + " (killed " + killed[0] + ")"); return () -> "ok"; }
-        killed[0]++; stage[0] = 0; Auto.worked();
+        CARRIED.put(key, ++killed[0]); stage[0] = 0; Auto.worked();
         return pickup(last[0], 5);
       }
       if (killed[0] >= n) return new Jobs.Done("=killed " + killed[0] + " " + mob);
@@ -354,8 +358,9 @@ final class Work {
     });
   }
 
-  private static Script.Op fetch(String item, int count) {
-    int before = Jobs.count(item);
+  private static Script.Op fetch(String item, int count, String key) {
+    if (!Script.Run.resuming) CARRIED.remove(key);
+    int before = CARRIED.computeIfAbsent(key, k -> Jobs.count(item));
     Set<BlockPos> tried = new HashSet<>();
     return Jobs.seq(last -> {
       int got = Jobs.count(item) - before;
