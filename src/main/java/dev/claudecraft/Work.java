@@ -292,6 +292,10 @@ final class Work {
 
   private static boolean tool(String n) { return n.matches(".*(_sword|_pickaxe|_axe|_shovel|_hoe|_helmet|_chestplate|_leggings|_boots)") || n.equals("shield") || n.equals("bow"); }
 
+  /** what a "store everything" leaves on the bot so it can still survive and work */
+  private static boolean kit(String n) {
+    return tool(n) || n.matches("cooked_.*|bread|golden_carrot|(enchanted_)?golden_apple|torch|water_bucket|.*_bed|totem_of_undying|flint_and_steel");
+  }
   /** clicks items between the open container and the inventory; count 0 means all of them */
   private static int move(boolean take, String item, int count) {
     var p = Mod.mc().player; var menu = p.containerMenu;
@@ -300,7 +304,7 @@ final class Work {
       var st = menu.getSlot(s).getItem();
       if (st.isEmpty() || (count > 0 && moved >= count)) continue;
       String n = Inv.name(st);
-      if (item != null ? !Jobs.matches(n, item) : !take && tool(n)) continue;
+      if (item != null ? !Jobs.matches(n, item) : !take && kit(n)) continue;
       int have = st.getCount();
       if (count > 0 && have > count - moved) {
         for (int to = take ? own : 0; to < (take ? size : own); to++) if (!menu.getSlot(to).hasItem()) {
@@ -327,7 +331,13 @@ final class Work {
           var pl = Mod.mc().player;
           if (pl.containerMenu == pl.inventoryMenu) return "err no container opened at " + World.rel(p);
           Stock.clicked(p); step[1] = move(take, item, count); Stock.tick();
-          return "ok";
+          boolean left = false;
+          if (!take && step[1] == 0) for (int s = pl.containerMenu.slots.size() - 36; s < pl.containerMenu.slots.size(); s++) {
+            var st = pl.containerMenu.getSlot(s).getItem();
+            left |= !st.isEmpty() && (item != null ? Jobs.matches(Inv.name(st), item) : !kit(Inv.name(st)));
+          }
+          Inv.close();
+          return left ? "err container full at " + World.rel(p) + ", nothing stored" : "ok";
         };
         case 3 -> cmd("close");
         default -> new Jobs.Done("=" + (take ? "took " : "stored ") + step[1] + (item == null ? "" : " " + item));
