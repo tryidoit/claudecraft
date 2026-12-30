@@ -304,7 +304,7 @@ final class Script {
         default -> { }
       }
       if (more) {
-        if (f.done >= 500 || ++idleLoops > 200) return false;
+        if (f.done >= 100_000 || ++idleLoops > 200) return false;
         f.i = 0; return true;
       }
       stack.pop();
@@ -341,7 +341,7 @@ final class Script {
         }
         case "repeat" -> {
           int times = Integer.parseInt(fill(n.arg).trim());
-          if (times > 0) { Frame f = new Frame(n.body, n); f.total = Math.min(times, 500); f.until = host.now(); stack.push(f); }
+          if (times > 0) { Frame f = new Frame(n.body, n); f.total = Math.min(times, 100_000); f.until = host.now(); stack.push(f); }
         }
         case "until" -> {
           if (!test(n.arg)) {

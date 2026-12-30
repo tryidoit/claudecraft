@@ -95,7 +95,7 @@ final class Work {
       if (stage[0] == 1) {
         // one mob we cannot get at is no reason to give up on the rest
         if (r.startsWith("err")) { stage[0] = 0; skip.add(at[0]); if (r.contains("low health") || skip.size() > 4) return new Jobs.Done(r + " (killed " + killed[0] + ")"); return () -> "ok"; }
-        killed[0]++; stage[0] = 0;
+        killed[0]++; stage[0] = 0; Auto.worked();
         return pickup(last[0], 5);
       }
       if (killed[0] >= n) return new Jobs.Done("=killed " + killed[0] + " " + mob);
@@ -127,7 +127,7 @@ final class Work {
     int total = todo.size(); BlockPos centre = me();
     int[] i = {0, 0, 0}; String[] seed = {null};
     return Jobs.seq(last -> {
-      if (i[1] == 1) { i[1] = 0; i[0]++; if (!last.startsWith("err")) { i[2]++; } return cmd("place " + seed[0] + " " + World.rel(todo.get(i[0] - 1))); }
+      if (i[1] == 1) { i[1] = 0; i[0]++; if (!last.startsWith("err")) { i[2]++; Auto.worked(); } return cmd("place " + seed[0] + " " + World.rel(todo.get(i[0] - 1))); }
       while (i[0] < total) {
         BlockPos p = todo.get(i[0]);
         if (!ripe(at(p))) { i[0]++; continue; }
@@ -345,6 +345,7 @@ final class Work {
             left |= !st.isEmpty() && (item != null ? Jobs.matches(Inv.name(st), item) : !take && !kit(Inv.name(st)));
           }
           Inv.close();
+          if (!take && step[1] > 0) Auto.stored();
           return left ? "err " + (take ? "inventory" : "container") + " full at " + World.rel(p) + ", " + (take ? "took " : "stored ") + step[1] : "ok";
         };
         case 3 -> cmd("close");
