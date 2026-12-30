@@ -288,10 +288,10 @@ final class Script {
     private boolean begin(String cmd, boolean fresh) {
       if (fresh) { tries = 0; lastFail = 0; }
       command = cmd;
-      if (!fresh && !host.ready()) { op = new Op() { Op inner; public String tick() { if (inner == null) { if (!host.ready()) return null; inner = host.start(cmd); } return inner.tick(); } public void cancel() { if (inner != null) inner.cancel(); } }; opStart = host.now(); return false; }
+      if (!fresh && !host.ready()) { op = new Op() { Op inner; public String tick() { if (inner == null) { if (!host.ready()) return null; resuming = true; try { inner = host.start(cmd); } finally { resuming = false; } } return inner.tick(); } public void cancel() { if (inner != null) inner.cancel(); } }; opStart = host.now(); return false; }
       if (fresh) opStart = host.now();
       idleLoops = 0;
-      op = host.start(cmd);
+      resuming = !fresh; try { op = host.start(cmd); } finally { resuming = false; }
       return true;
     }
 

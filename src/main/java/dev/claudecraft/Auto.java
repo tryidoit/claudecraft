@@ -175,9 +175,13 @@ final class Auto {
   private static double cracked;
   private static boolean achieved;
   /** real work that leaves no new item or block behind: a harvest, a kill */
-  static void worked() { achieved = true; }
+  static void worked() { achieved = produced = true; }
+  private static boolean produced;
   /** what was put away may be gathered again and still count */
-  static void stored() { most.clear(); most.putAll(inv()); broken.clear(); achieved = true; }
+  static void stored() {
+    if (!produced) return;  // moving the same things out and back is not work
+    produced = false; most.clear(); most.putAll(inv()); broken.clear(); achieved = true;
+  }
   private static final Set<Long> broken = new HashSet<>();
   private static final Map<String, Integer> most = new HashMap<>();
   private static final ArrayDeque<net.minecraft.core.BlockPos> crumbs = new ArrayDeque<>();
@@ -187,7 +191,7 @@ final class Auto {
     var now = x == null ? null : x.getBreakingBlockPos();
     if (cracking != null && !cracking.equals(now)) {
       // breaking the same cell again and again (place, break, place) is not an achievement
-      if (Nav.state(cracking).isAir()) achieved |= broken.add(cracking.asLong());
+      if (Nav.state(cracking).isAir()) { if (broken.add(cracking.asLong())) achieved = produced = true; }
       else if (cracked > 0.25 && !Mod.mc().player.isInWater()) { /* not in water: coming up for air is not giving up */ System.out.println("[ClaudeCraft] break dropped " + cracking.toShortString() + " at " + Math.round(cracked * 100) + "%" + doing()); stubborn = cracking; recover(loop.abandonedBreak(t, cracking.asLong())); stubborn = null; }
       cracked = 0;
     }

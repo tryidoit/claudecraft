@@ -220,6 +220,11 @@ final class Builder implements Script.Op {
     build(); return null;
   }
   @Override public String tick() {
+    String r = step();
+    if (r != null) adris.altoclef.util.helpers.ItemHelper.KEEP.clear();
+    return r;
+  }
+  private String step() {
     if (!started) {
       started = true; dim = World.dim();
       BlockPos unseen = null;

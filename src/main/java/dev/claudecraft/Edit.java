@@ -16,6 +16,9 @@ import net.minecraft.world.level.block.state.properties.Property;
 
 /** Turns an edit script into one block plan, then hands it to the builder. */
 final class Edit implements Script.Op {
+  /** where a command started: started again after a retry or a recovery walk, it builds in the same place */
+  private static String memoRest, memoDim; private static BlockPos memoHome;
+  private final boolean again = Script.Run.resuming; private boolean went;
   private static final Map<String, BlockPos> anchors = new HashMap<>();
   private static final Deque<Map<BlockPos, BlockState>> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
   private static Map<BlockPos, BlockState> last;
@@ -71,7 +74,14 @@ final class Edit implements Script.Op {
       if (t.startsWith("err")) return "err! edit: could not get near the site (" + t + "), nothing was touched";
     }
     if (builder == null) {
-      if (home == null) home = Mod.mc().player.blockPosition().immutable();
+      if (home == null) {
+        if (!again || !rest.equals(memoRest)) { memoRest = rest; memoHome = Mod.mc().player.blockPosition().immutable(); memoDim = World.dim(); }
+        home = memoHome;
+      }
+      if (again && !World.dim().equals(memoDim)) {
+        if (went) return "err! edit: could not get back to the " + memoDim;
+        went = true; travel = Jobs.go(memoDim.replace("the_", "").toUpperCase(java.util.Locale.ROOT)); return null;
+      }
       said.clear(); overwrite.clear();
       String key = Mod.memFile().toString() + World.dim();
       if (!key.equals(world)) { world = key; anchors.clear(); undo.clear(); redo.clear(); last = null; }

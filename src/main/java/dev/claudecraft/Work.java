@@ -304,7 +304,7 @@ final class Work {
     return tool(n) || n.matches("cooked_.*|bread|golden_carrot|(enchanted_)?golden_apple|torch|water_bucket|.*_bed|totem_of_undying|flint_and_steel");
   }
   /** clicks items between the open container and the inventory; count 0 means all of them */
-  private static int move(boolean take, String item, int count) {
+  private static int move(boolean take, String item, int count, int[] mine) {
     var p = Mod.mc().player; var menu = p.containerMenu;
     int size = menu.slots.size(), own = size - 36, moved = 0;
     for (int s = take ? 0 : own; s < (take ? own : size); s++) {
@@ -312,12 +312,13 @@ final class Work {
       if (st.isEmpty() || (count > 0 && moved >= count)) continue;
       String n = Inv.name(st);
       if (item != null ? !Jobs.matches(n, item) : !take && kit(n)) continue;
-      int have = st.getCount();
+      int have = st.getCount() - (!take && mine != null ? mine[menu.getSlot(s).getContainerSlot()] : 0);
+      if (have <= 0) continue;
       if (count > 0 && have > count - moved) {
         for (int to = take ? own : 0; to < (take ? size : own) && moved < count && !menu.getSlot(s).getItem().isEmpty(); to++) {
           var there = menu.getSlot(to).getItem();
           int room = there.isEmpty() ? st.getMaxStackSize() : net.minecraft.world.item.ItemStack.isSameItemSameComponents(there, st) ? there.getMaxStackSize() - there.getCount() : 0;
-          int give = Math.min(room, Math.min(count - moved, menu.getSlot(s).getItem().getCount()));
+          int give = Math.min(room, Math.min(count - moved, menu.getSlot(s).getItem().getCount() - (!take && mine != null ? mine[menu.getSlot(s).getContainerSlot()] : 0)));
           if (give <= 0) continue;
           String from = s < own ? "c" + s : s < size - 9 ? "i" + (s - own + 9) : "h" + (s - size + 10);
           String dest = to < own ? "c" + to : to < size - 9 ? "i" + (to - own + 9) : "h" + (to - size + 10);
@@ -331,7 +332,9 @@ final class Work {
     return moved;
   }
 
-  static Script.Op transfer(BlockPos p, boolean take, String item, int count) {
+  static Script.Op transfer(BlockPos p, boolean take, String item, int count) { return transfer(p, take, item, count, null); }
+  /** own: how many of each inventory slot to leave alone when putting, or null */
+  private static Script.Op transfer(BlockPos p, boolean take, String item, int count, int[] mine) {
     int[] step = {0, 0};
     return Jobs.seq(last -> {
       if (last.startsWith("err")) return new Jobs.Done(last);
@@ -341,7 +344,7 @@ final class Work {
         case 2 -> () -> {
           var pl = Mod.mc().player;
           if (pl.containerMenu == pl.inventoryMenu) return "err no container opened at " + World.rel(p);
-          Stock.clicked(p); step[1] = move(take, item, count); Stock.tick();
+          Stock.clicked(p); step[1] = move(take, item, count, mine); Stock.tick();
           boolean left = false;
           int size = pl.containerMenu.slots.size(), own = size - 36;
           if (count == 0 ? step[1] == 0 : step[1] < count) for (int s = take ? 0 : own; s < (take ? own : size); s++) {
@@ -377,7 +380,7 @@ final class Work {
     if (boxes.size() < 2) return new Jobs.Done("err! fewer than 2 chests or barrels within " + r);
     Deque<Supplier<Script.Op>> plan = new ArrayDeque<>();
     for (BlockPos p : boxes) plan.add(() -> transfer(p, true, "-", 0));
-    boolean[] planned = {false}; int[] moves = {0, 0}, held = {0};
+    boolean[] planned = {false}; int[] moves = {0, 0}, held = {0}, mine = new int[36];
     return Jobs.seq(last -> {
       if (planned[0] && last.startsWith("err")) moves[1]++;
       if (plan.isEmpty() && !planned[0]) {
@@ -389,8 +392,8 @@ final class Work {
           for (var h : e.getValue()) if (!h.pos().equals(home.pos())) {
             moves[0]++;
             // put back only what came out of this chest, never the bot's own of the same kind
-            plan.add(() -> { held[0] = Jobs.count(e.getKey()); return transfer(h.pos(), true, e.getKey(), 0); });
-            plan.add(() -> { int n = Jobs.count(e.getKey()) - held[0]; return n > 0 ? transfer(home.pos(), false, e.getKey(), n) : () -> "ok"; });
+            plan.add(() -> { held[0] = Jobs.count(e.getKey()); var inv = Mod.mc().player.getInventory(); for (int i = 0; i < 36; i++) mine[i] = inv.getItem(i).getCount(); return transfer(h.pos(), true, e.getKey(), 0); });
+            plan.add(() -> { int n = Jobs.count(e.getKey()) - held[0]; return n > 0 ? transfer(home.pos(), false, e.getKey(), n, mine) : () -> "ok"; });
           }
         }
       }
