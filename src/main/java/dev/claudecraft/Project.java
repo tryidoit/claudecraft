@@ -112,7 +112,7 @@ final class Project {
 
   /** the outcome of a stage, from Auto */
   static void finished(String stage, String head) {
-    if (data() == null || head.startsWith("replaced")) return;
+    if (data() == null || head.startsWith("replaced") || head.startsWith("left world")) return;
     for (var e : stages()) {
       JsonObject s = e.getAsJsonObject();
       if (!s.get("name").getAsString().equals(stage) || !s.get("status").getAsString().equals("todo")) continue;

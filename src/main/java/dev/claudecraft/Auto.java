@@ -138,6 +138,13 @@ final class Auto {
     else if (name == null) Mod.event("job " + lastReport);
   }
 
+  /** altoclef's gamer handles its own deaths; everything else fails, so a project recovers and retries */
+  static void died() {
+    if (run == null || run.command().startsWith("gamer")) return;
+    var at = Mod.mc().player.blockPosition();
+    run.cancel(); Bot.stop("you died"); finish("err! died at " + World.rel(at) + " " + World.dim() + ", drops last 5 minutes");
+  }
+
   static void stop(String why) {
     if (run == null) return;
     run.cancel();

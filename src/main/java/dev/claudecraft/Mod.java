@@ -57,7 +57,7 @@ public class Mod implements ClientModInitializer {
     panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.claudecraft.stop", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
     Brand.quietStartup();
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> Commands.register(dispatcher));
-    ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { Backup.leave(); Backup.forget(); if (focus != null) { client.options.pauseOnLostFocus = focus; focus = null; } }));
+    ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { try { Auto.stop("left world"); } catch (Exception e) { e.printStackTrace(); } Backup.leave(); Backup.forget(); if (focus != null) { client.options.pauseOnLostFocus = focus; focus = null; } }));
     net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
       if (screen instanceof net.minecraft.client.gui.screens.options.OptionsScreen)
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(net.minecraft.client.gui.components.Button.builder(Component.literal("ClaudeCraft"), b -> client.gui.setScreen(new SettingsScreen(screen))).bounds(4, 4, 80, 20).build());
@@ -76,8 +76,10 @@ public class Mod implements ClientModInitializer {
       Backup.tick();
       Pvp.reflex();
       if (client.player == null || !client.player.isDeadOrDying()) deadTicks = 0;
+      // dying ends the job: carrying on from the respawn point with no kit walks back into what killed it
+      if (client.player != null && client.player.isDeadOrDying() && deadTicks == 0 && Auto.active()) Auto.died();
       // ClaudeCraft: altoclef only respawns while its own task runs, so do it for every other job
-      if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && ++deadTicks > 40 && (Auto.active() || System.currentTimeMillis() - lastCall < 600000)) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
+      if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && ++deadTicks > 40 && (Auto.active() || Project.running() || System.currentTimeMillis() - lastCall < 600000)) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
       if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen && client.player != null && !client.player.isDeadOrDying()) client.gui.setScreen(null); // left over after a quick respawn
       if (Auto.active()) Auto.tick(); else { project(client); rules(client); }
       if (client.player != null && client.player.tickCount % 40 == 0) Awake.set(Auto.active() || cfg.enabled && Project.running());

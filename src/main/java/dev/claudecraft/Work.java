@@ -87,17 +87,18 @@ final class Work {
   }
 
   private static Script.Op kill(String mob, int n) {
-    int[] killed = {0}; BlockPos[] last = {null}; int[] stage = {0};
+    int[] killed = {0}; BlockPos[] last = {null}; int[] stage = {0}, at = {0}; Set<Integer> skip = new HashSet<>();
     return Jobs.seq(r -> {
       if (stage[0] == 1) {
-        if (r.startsWith("err")) return new Jobs.Done(r);
+        // one mob we cannot get at is no reason to give up on the rest
+        if (r.startsWith("err")) { stage[0] = 0; skip.add(at[0]); if (r.contains("low health") || skip.size() > 4) return new Jobs.Done(r + " (killed " + killed[0] + ")"); return () -> "ok"; }
         killed[0]++; stage[0] = 0;
         return pickup(last[0], 5);
       }
       if (killed[0] >= n) return new Jobs.Done("=killed " + killed[0] + " " + mob);
-      Entity e = nearest(48, x -> World.id(x).equals(mob));
+      Entity e = nearest(48, x -> x.isAlive() && !skip.contains(x.getId()) && World.id(x).equals(mob));
       if (e == null) return new Jobs.Done(killed[0] == 0 ? "err! no " + mob + " within 48" : "=killed " + killed[0] + " " + mob + ", no more near");
-      stage[0] = 1; last[0] = e.blockPosition();
+      stage[0] = 1; last[0] = e.blockPosition(); at[0] = e.getId();
       return cmd("attack #" + e.getId());
     });
   }

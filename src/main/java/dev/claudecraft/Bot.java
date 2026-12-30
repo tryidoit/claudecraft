@@ -330,7 +330,7 @@ public final class Bot {
   }
 
   static final class Attack implements Task {
-    final int id; int age; Go go, away;
+    final int id; int age; Go go, away; private Entity seen;
     /** A lit creeper nearby, or one crowding us that is not what we came to hit. */
     private static Entity creeper(Entity target) {
       for (Entity e : Mod.mc().level.entitiesForRendering())
@@ -341,7 +341,12 @@ public final class Bot {
     Attack(int id) { this.id = id; }
     public String tick() {
       Entity e = Mod.mc().level.getEntity(id);
-      if (e == null || !e.isAlive()) return age > 0 ? "ok target dead" : "err no entity #" + id;
+      if (e != null) seen = e;
+      if (e == null || !e.isAlive()) {
+        if (age == 0) return "err no entity #" + id;
+        // a mob that only unloaded or despawned was not killed
+        return !(seen instanceof net.minecraft.world.entity.LivingEntity l) || l.isDeadOrDying() ? "ok target dead" : "err lost target #" + id;
+      }
       if (++age > 600) return "err attack timeout";
       if (me().getHealth() <= 6) { return "err low health hp=" + Math.round(me().getHealth()) + ": eat or get away, then attack again"; }
       var boom = creeper(e);
