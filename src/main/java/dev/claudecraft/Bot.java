@@ -293,8 +293,43 @@ public final class Bot {
       this.item = item;
       for (BlockPos p : BlockPos.betweenClosed(a, b)) { todo.add(p.immutable()); if (todo.size() > 512) throw new IllegalArgumentException("max 512 blocks"); }
       todo.sort(Comparator.<BlockPos>comparingInt(p -> item == null ? -p.getY() : p.getY()).thenComparingDouble(p -> p.distSqr(me().blockPosition())));
+      if (item == null) {
+        around = net.minecraft.world.phys.AABB.encapsulatingFullBlocks(a, b).inflate(3, 1, 3).expandTowards(0, -4, 0);
+        for (var e : drops()) old.add(e.getId());
+      }
+    }
+    /* drops of this job: whatever lies near the box now and did not before */
+    private final java.util.Set<Integer> old = new java.util.HashSet<>(); private net.minecraft.world.phys.AABB around;
+    private net.minecraft.world.entity.item.ItemEntity want; private boolean side; private int settle, push, chased, left;
+    private List<net.minecraft.world.entity.item.ItemEntity> drops() { return Mod.mc().level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, around); }
+    private void drop(boolean lost) { if (lost) left++; old.add(want.getId()); want = null; side = false; push = 0; go = null; walk(false, false, false); }
+    /** walk onto what was mined; true when nothing more can be fetched */
+    private boolean collect() {
+      if (settle < 15) { settle++; walk(false, false, false); return false; }
+      if (want != null && !want.isAlive()) drop(false);
+      if (want == null) {
+        for (var e : drops()) if (e.isAlive() && !old.contains(e.getId()) && (want == null || e.distanceTo(me()) < want.distanceTo(me()))) want = e;
+        if (want == null || ++chased > 24) return true;
+      }
+      if (push > 0) {
+        // arrived but not touching it yet: step straight at it
+        if (++push > 25 || Math.abs(want.getY() - me().getY()) > 1.5 || want.distanceTo(me()) > 2.5) drop(true);
+        else { look(want.position()); walk(true, false, false); }
+        return false;
+      }
+      if (go == null) {
+        BlockPos t = want.blockPosition();
+        go = new Go(q -> side ? Math.abs(q.getX() - t.getX()) + Math.abs(q.getZ() - t.getZ()) <= 1 && Math.abs(q.getY() - t.getY()) <= 1 : q.equals(t), q -> Math.sqrt(q.distSqr(t)), false, false);
+      }
+      String r = go.tick();
+      if (r == null) return false;
+      go = null; walk(false, false, false);
+      if (!r.startsWith("err")) push = 1; else if (!side) side = true; else drop(true);
+      return false;
     }
     public String tick() {
+      if (todo.isEmpty() && item == null && ok > 0 && !me().getAbilities().instabuild && !collect()) return null;
+      if (todo.isEmpty() && left > 0 && !hidden.contains("drops")) hidden += " (" + left + " drops out of reach)";
       if (todo.isEmpty()) return (ok == 0 && skipped > 0 ? "err " : "ok ") + (item == null ? "mined " : "placed ") + ok + (skipped > 0 ? " skipped " + skipped : "") + hidden;
       BlockPos p = todo.get(0);
       var st = Nav.state(p);
