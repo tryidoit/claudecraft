@@ -396,6 +396,7 @@ final class Auto {
     Pvp.gear(false);
     watchBreaking(t);
     if (++ticks % 20 != 0) { if (waiter != null && t > deadline) reply(progress()); return; }
+    if (ticks % 200 == 0) Project.kit();
     if (p.isDeadOrDying()) { alert("player died"); if (!Mod.cfg.respawn) return; }
     else if (!Mod.cfg.defend && !Mod.mc().level.getEntities(p, p.getBoundingBox().inflate(6), e -> e instanceof Enemy && e.isAlive()).isEmpty()) alert("hostiles close and auto-defense is off");
     else if (p.getHealth() <= 6) alert("low health");

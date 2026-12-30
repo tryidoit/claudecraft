@@ -89,7 +89,13 @@ public final class GetToAirTask extends Task {
         long now = mod.getWorld().getGameTime();
         if (!FastNavigator.isActive() && now >= nextSearchTick) {
             double eyes = mod.getPlayer().getEyeHeight(Pose.STANDING);
-            FastNavigator.startNearest(pos -> canBreatheAt(world, pos, eyes));
+            // a door pocket already set up right here beats any other air
+            BlockPos door = null;
+            BlockPos me = mod.getPlayer().blockPosition();
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -2, -3), me.offset(3, 2, 3)))
+                if (world.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock && canBreatheAt(world, q, eyes)) { door = q.immutable(); break; }
+            BlockPos pocket = door;
+            FastNavigator.startNearest(pos -> pocket != null ? pos.equals(pocket) : canBreatheAt(world, pos, eyes));
             // Rate-limit unsuccessful searches in a sealed or changing cavity.
             nextSearchTick = now + 20;
         }

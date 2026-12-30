@@ -94,6 +94,16 @@ final class Work {
       };
     });
   }
+  private static Script.Op onto(BlockPos p, int near) {
+    return new Script.Op() {
+      String result; boolean started; int wait;
+      public String tick() {
+        if (!started) { started = true; Bot.go(World.rel(p), "auto", false, near, r -> result = r); return null; }
+        return result == null || ++wait < 10 ? null : result.trim();
+      }
+      public void cancel() { if (started && result == null) Bot.stop("cancelled"); }
+    };
+  }
   private static Script.Op pickup(BlockPos around, int r) {
     Set<Integer> tried = new HashSet<>();
     int[] wait = {0};
@@ -102,8 +112,10 @@ final class Work {
       if (wait[0] == 0) return () -> ++wait[0] < 10 ? null : "ok";
       Entity e = nearest(r * 2, x -> x instanceof ItemEntity && !tried.contains(x.getId()) && x.blockPosition().distSqr(around) <= r * r);
       if (e == null || tried.size() >= (r >= 8 ? 48 : 12)) return new Jobs.Done("ok");
-      tried.add(e.getId());
-      return walk(e.blockPosition());
+      // onto the drop's own block first: a block beside it can be out of pickup range
+      int near = tried.add(e.getId()) ? 0 : 1;
+      if (near == 0 && e.blockPosition().distSqr(Mod.mc().player.blockPosition()) > 1024) return walk(e.blockPosition());
+      return onto(e.blockPosition(), near);
     });
   }
 

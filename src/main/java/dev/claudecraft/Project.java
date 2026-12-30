@@ -115,6 +115,15 @@ final class Project {
         }
         data.remove("grave"); save();
       }
+      if (data.has("lost")) {
+        // whatever the walk back did not bring is made again
+        data.remove("lost"); save();
+        StringBuilder again = new StringBuilder();
+        if (data.has("kit")) for (var k : data.getAsJsonArray("kit"))
+          if (Jobs.count(k.getAsString()) == 0) again.append(again.length() == 0 ? "" : "; ").append("get ").append(k.getAsString()).append(" 1");
+        if (again.length() > 0) { Auto.start(again.toString(), "kit", null); return; }
+      }
+      kit();
       Auto.start(s.get("do").getAsString(), "project:" + s.get("name").getAsString(), null);
       return;
     }
@@ -128,12 +137,28 @@ final class Project {
   /** where the kit was dropped, so the next turn goes and gets it before going on */
   static void grave(BlockPos at, String dim, boolean again) {
     if (data() == null) return;
+    data.addProperty("lost", true); save();
     // dying on the way back leaves the first spot: that is where the kit is
     if (again && data.has("grave")) return;
     data.addProperty("graveTries", 0);
     if (at.getY() < Mod.mc().level.getMinY()) data.remove("grave");
     else data.addProperty("grave", at.getX() + " " + at.getY() + " " + at.getZ() + " " + dim);
     save();
+  }
+  /** the tools carried now, to know what to make again after a death */
+  static void kit() {
+    var p = Mod.mc().player;
+    if (!running() || data.has("lost") || p.isDeadOrDying()) return;
+    var have = new java.util.TreeSet<String>();
+    var inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); i++) {
+      if (inv.getItem(i).isEmpty()) continue;
+      String n = Inv.name(inv.getItem(i)).replace("water_bucket", "bucket");
+      if (n.matches(".*_(pickaxe|sword|axe|shovel)|shield|bucket|flint_and_steel") && adris.altoclef.TaskCatalogue.taskExists(n)) have.add(n);
+    }
+    if (have.isEmpty()) return;
+    JsonArray a = new JsonArray(); have.forEach(a::add);
+    if (!a.equals(data.get("kit"))) { data.add("kit", a); save(); }
   }
   static void recovered() { if (data() != null && data.has("grave")) { data.remove("grave"); save(); } }
   /** the outcome of a stage, from Auto */

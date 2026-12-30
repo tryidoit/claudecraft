@@ -61,7 +61,9 @@ public class CollectObsidianTask extends ResourceTask {
 
         // Hold an in-flight flood cycle (place water -> convert -> reclaim) to completion, so we never
         // strand a placed water source by jumping to mining the moment the first obsidian appears.
-        boolean floodBusy = _floodTask != null && _floodTask.isActive() && !_floodTask.isFinished();
+        boolean floodBusy = _floodTask != null && _floodTask.isActive() && !_floodTask.isFinished()
+                // a drop on the ground may cut the cycle short once the water is back in the bucket
+                && !(mod.getEntityTracker().itemDropped(Items.OBSIDIAN) && mod.getItemStorage().hasItem(Items.WATER_BUCKET));
 
         // ⛔ DO NOT MINE OBSIDIAN THAT SITS AGAINST LAVA (G108, 2026-09-19). The flood turns the
         // lava lake's SURFACE sources to obsidian, but lava remains deeper in the basin where the
