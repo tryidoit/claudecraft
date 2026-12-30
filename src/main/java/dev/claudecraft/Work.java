@@ -23,7 +23,11 @@ final class Work {
     return switch (w[0]) {
       case "sleep" -> {
         long t = Mod.mc().level.getOverworldClockTime() % 24000;
-        yield t < 12500 && !Mod.mc().level.isThundering() ? new Jobs.Done("=already day") : Jobs.task(new SleepThroughNightTask());
+        boolean thunder = Mod.mc().level.isThundering();
+        if (t < 13000 && !thunder) yield new Jobs.Done("=already day");
+        if (Auto.bed()) yield Jobs.task(new SleepThroughNightTask());
+        // no bed: hunting wool in the dark kills, so sit the night out instead
+        yield !Auto.canShelter() ? new Jobs.Done("err no bed and no blocks to shelter with, get a bed by day") : Auto.watch(Auto.Hold.NIGHT);
       }
       case "clear" -> Jobs.task(new ClearRegionTask(World.pos(w[1]), World.pos(w[2])));
       case "kill" -> kill(w[1], arg(w, 2, 1), String.join(" ", w));

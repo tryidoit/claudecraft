@@ -54,6 +54,7 @@ public class Mod implements ClientModInitializer {
   }
   public static void save() { try { write(CFG, GSON.toJson(cfg)); } catch (IOException e) { e.printStackTrace(); } }
   private static Boolean focus;
+  private static boolean buried;
   static void say(String s) { if (mc().player != null) mc().player.sendSystemMessage(Component.literal("[ClaudeCraft] " + s)); }
 
   @Override public void onInitializeClient() {
@@ -85,11 +86,16 @@ public class Mod implements ClientModInitializer {
       Pvp.reflex();
       if (client.player == null || !client.player.isDeadOrDying()) deadTicks = 0;
       // dying ends the job: carrying on from the respawn point with no kit walks back into what killed it
-      if (client.player != null && client.player.isDeadOrDying() && deadTicks == 0 && Auto.active()) Auto.died();
+      if (client.player == null || !client.player.isDeadOrDying()) buried = false;
+      else if (!buried && deadTicks == 0) {
+        buried = true;
+        if (Auto.active()) Auto.died();
+        else if (Project.running()) { Auto.unpause(); Project.grave(client.player.blockPosition(), World.dim(), false); }
+      }
       // ClaudeCraft: altoclef only respawns while its own task runs, so do it for every other job
       if (cfg.respawn && client.player != null && client.player.isDeadOrDying() && ++deadTicks > 40 && (Auto.active() || Project.running() || System.currentTimeMillis() - lastCall < 600000)) { client.player.respawn(); client.gui.setScreen(null); event("respawned after dying"); }
       if (client.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen && client.player != null && !client.player.isDeadOrDying()) client.gui.setScreen(null); // left over after a quick respawn
-      if (Auto.active()) Auto.tick(); else { project(client); rules(client); }
+      if (Auto.active()) Auto.tick(); else if (!(cfg.enabled && client.player != null && Project.running() && Auto.idleGuard())) { project(client); rules(client); }
       if (client.player != null && client.player.tickCount % 40 == 0) Awake.set(Auto.active() || cfg.enabled && Project.running());
       Bot.tick();
     });

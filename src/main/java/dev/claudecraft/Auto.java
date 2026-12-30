@@ -150,7 +150,7 @@ final class Auto {
   }
 
   static void stop(String why) {
-    if (run == null) return;
+    if (run == null) { unpause(); return; }
     run.cancel();
     Bot.stop(why);
     finish(why);
@@ -283,13 +283,26 @@ final class Auto {
     return best;
   }
 
-  private static boolean surviving; private static long nextSurvive;
+  private static boolean surviving; private static long nextSurvive, nextNight, nextHunt, held; private static int strikes;
+  enum Hold { DEFEND, HUNT, NIGHT }
+  static boolean dark() {
+    var l = Mod.mc().level; long t = l.getOverworldClockTime() % 24000;
+    return World.dim().equals("overworld") && t >= 13000 && t < 23000;
+  }
+  static boolean bed() {
+    var p = Mod.mc().player; var inv = p.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); i++) if (!inv.getItem(i).isEmpty() && Inv.name(inv.getItem(i)).endsWith("_bed")) return true;
+    for (var q : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-12, -3, -12), p.blockPosition().offset(12, 3, 12)))
+      if (Mod.mc().level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.BedBlock) return true;
+    return false;
+  }
+  static boolean canShelter() { return adris.altoclef.tasks.movement.NightShelterTask.hasBlock(AltoClef.getInstance()); }
   private static boolean threat() {
     var p = Mod.mc().player;
     for (var e : Mod.mc().level.entitiesForRendering())
-      if (e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && e.distanceTo(p) < 6 && e instanceof net.minecraft.world.entity.LivingEntity l && p.hasLineOfSight(l)
+      if (e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && e.distanceTo(p) < (e instanceof net.minecraft.world.entity.monster.RangedAttackMob ? 16 : 6) && e instanceof net.minecraft.world.entity.LivingEntity l && p.hasLineOfSight(l)
           && !e.getType().getDescriptionId().endsWith("enderman") && !e.getType().getDescriptionId().endsWith("zombified_piglin")) return true;
-    return false;
+    return p.hurtTime > 0 || p.isOnFire() || p.isInLava() || p.getAirSupply() < p.getMaxAirSupply() / 3;
   }
   private static boolean hasFood() {
     var inv = Mod.mc().player.getInventory();
@@ -305,38 +318,69 @@ final class Auto {
 
   /** builds and plain jobs run no AltoClef task, so nothing would eat or fight: hold the job and lend them one until it is safe */
   private static Script.Op pause;
-  private static void unpause() { if (pause != null) { pause.cancel(); pause = null; } surviving = false; }
+  static void unpause() { if (pause != null) { pause.cancel(); pause = null; } surviving = false; }
+  /** a running project is watched over between its stages too; true while it is being held */
+  static boolean idleGuard() { return Bot.idle() && survive(System.currentTimeMillis()); }
   /** true while the job is held */
   private static boolean survive(long t) {
     var p = Mod.mc().player; var b = AltoClef.getInstance();
     if (pause != null) {
-      if (pause.tick() != null) { pause = null; surviving = false; nextSurvive = System.currentTimeMillis() + 5000; Bot.walk(false, false, false); }
+      if (p.isDeadOrDying()) { unpause(); return false; }
+      if (pause.tick() != null) {
+        pause = null; surviving = false; Bot.walk(false, false, false);
+        if (run != null) { run.shift(t - held); loop.sample(t, 0, false, true); }
+      }
       return true;
     }
-    String cmd = run.command().split(" +")[0];
-    if (t < nextSurvive || p.getAbilities().instabuild || p.isSpectator() || p.isSleeping() || p.isDeadOrDying() || fighting() || cmd.equals("idle") || cmd.equals("sleep")
-        || b.getTaskRunner().isActive() && b.getUserTaskChain().isActive()) return false;
-    if (!threat() && !hungry()) return false;  // the food chain decides, or it would pause for nothing
-    surviving = true;
-    var from = p.blockPosition();
-    Script.Op idle = Jobs.union("idle");
-    var back = new Bot.Go(q -> q.equals(from), q -> Math.sqrt(q.distSqr(from)), false, false);
-    log.add("stopped to eat or defend at " + from.toShortString()); System.out.println("[ClaudeCraft] survival pause at " + from.toShortString());
+    String cmd = run == null ? "" : run.command().split(" +")[0];
+    if (surviving || p.getAbilities().instabuild || p.isSpectator() || p.isSleeping() || p.isDeadOrDying() || fighting() || cmd.equals("idle") || cmd.equals("sleep") || cmd.equals("gamer")) return false;
+    boolean night = t >= nextNight && dark() && Mod.mc().level.canSeeSky(p.blockPosition().above()) && (canShelter() || bed());
+    if (b.getTaskRunner().isActive() && b.getUserTaskChain().isActive()) {
+      // AltoClef tasks eat and fight by themselves, but work through the night
+      if (night && run != null && Jobs.UNION.contains(cmd)) { log.add("sheltering for the night"); run.interrupt(watch(Hold.NIGHT)); surviving = true; }
+      return false;
+    }
+    Hold kind = t >= nextSurvive && (threat() || hungry()) ? Hold.DEFEND : night ? Hold.NIGHT
+        : t >= nextHunt && p.getFoodData().getFoodLevel() < 14 && !hasFood() ? Hold.HUNT : null;
+    if (kind == null) return false;
+    held = t;
+    log.add("stopped to " + kind.name().toLowerCase(java.util.Locale.ROOT) + " at " + p.blockPosition().toShortString()); System.out.println("[ClaudeCraft] survival pause " + kind + " at " + p.blockPosition().toShortString());
     Builder.suspend(); adris.altoclef.control.Nav.cancelAll(); Bot.walk(false, false, false);
-    pause = new Script.Op() {
+    pause = watch(kind); surviving = true;
+    return true;
+  }
+  /** eats, fights, hunts or sits out the night, then goes back to the spot */
+  static Script.Op watch(Hold kind) {
+    var b = AltoClef.getInstance();
+    var from = Mod.mc().player.blockPosition();
+    Script.Op main = kind == Hold.DEFEND ? Jobs.union("idle") : kind == Hold.HUNT ? Jobs.union("food 20")
+        : Jobs.task(bed() ? new adris.altoclef.tasks.misc.SleepThroughNightTask() : new adris.altoclef.tasks.movement.NightShelterTask());
+    var near = new Bot.Go(q -> q.equals(from), q -> Math.sqrt(q.distSqr(from)), false, false);
+    // a shaft or a long hunt needs a path that may dig and pillar
+    Script.Op far = kind == Hold.DEFEND ? null : Jobs.go(from.getX() + " " + from.getY() + " " + from.getZ());
+    return new Script.Op() {
       int ticks; boolean safe;
       public String tick() {
+        surviving = true;
         if (!safe) {
-          String r = idle.tick();
-          boolean done = ++ticks > 60 && !threat() && !b.getFoodChain().isTryingToEat() && !hungry();
-          if (r == null && !done && ticks < 1200) return null;
-          idle.cancel(); safe = true; ticks = 0; return null;
+          String r = main.tick(); ++ticks;
+          boolean done = kind == Hold.DEFEND ? ticks > 60 && !threat() && !b.getFoodChain().isTryingToEat() && !hungry() : kind == Hold.NIGHT && !dark();
+          int cap = kind == Hold.DEFEND ? 1200 : kind == Hold.HUNT ? 6000 : 15000;
+          if (r == null && !done && ticks < cap) return null;
+          main.cancel(); safe = true;
+          long now = System.currentTimeMillis();
+          // pauses that only ever end by the clock would hide a hang for ever
+          if (kind == Hold.DEFEND) { strikes = ticks >= cap ? strikes + 1 : 0; nextSurvive = now + (strikes >= 2 ? 300_000 : 5000); if (strikes >= 2) strikes = 0; }
+          else if (kind == Hold.HUNT) nextHunt = now + (hasFood() ? 5000 : 600_000);
+          else nextNight = now + 60_000;
+          ticks = 0; return null;
         }
-        return ++ticks < 300 && back.tick() == null ? null : "ok";  // back to where the job was
+        String r = ++ticks < 2400 ? far != null ? far.tick() : ticks < 300 ? near.tick() : "ok" : "ok";
+        if (r == null) return null;
+        surviving = false; return "ok";
       }
-      public void cancel() { if (!safe) idle.cancel(); Bot.walk(false, false, false); }
+      public void cancel() { surviving = false; if (!safe) main.cancel(); else if (far != null) far.cancel(); Bot.walk(false, false, false); }
     };
-    return true;
   }
 
   static void tick() {

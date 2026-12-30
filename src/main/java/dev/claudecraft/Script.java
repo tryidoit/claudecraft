@@ -202,6 +202,8 @@ final class Script {
     void fail(String why) { if (op != null) { op.cancel(); op = () -> why; } }
 
     /** runs fix in place of the current command, then starts that command again */
+    /** time spent held for survival does not count against the command */
+    void shift(long ms) { opStart += ms; loopStart += ms; }
     void interrupt(Op fix) {
       if (op == null) { fix.cancel(); return; }
       op.cancel(); String cmd = command;
