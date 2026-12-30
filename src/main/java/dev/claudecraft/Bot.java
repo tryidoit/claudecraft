@@ -315,12 +315,41 @@ public final class Bot {
   }
 
   static final class Attack implements Task {
-    final int id; int age; Go go;
+    final int id; int age; Go go, away;
+    /** A lit creeper nearby, or one crowding us that is not what we came to hit. */
+    private static Entity creeper(Entity target) {
+      for (Entity e : Mod.mc().level.entitiesForRendering())
+        if (e instanceof net.minecraft.world.entity.monster.Creeper c && c.isAlive()
+            && (c.getSwellDir() > 0 && me().distanceTo(c) < 7 || c != target && me().distanceTo(c) < 4.5)) return c;
+      return null;
+    }
     Attack(int id) { this.id = id; }
     public String tick() {
       Entity e = Mod.mc().level.getEntity(id);
       if (e == null || !e.isAlive()) return age > 0 ? "ok target dead" : "err no entity #" + id;
       if (++age > 600) return "err attack timeout";
+      if (me().getHealth() <= 6) { return "err low health hp=" + Math.round(me().getHealth()) + ": eat or get away, then attack again"; }
+      var boom = creeper(e);
+      if (boom instanceof net.minecraft.world.entity.monster.Creeper c) {
+        go = null;
+        // hit and run: each full swing knocks it back, so it dies without getting to swell
+        if (me().isWithinEntityInteractionRange(c, -0.1) && me().hasLineOfSight(c) && me().getAttackStrengthScale(0.5f) >= 0.99f) {
+          Inv.weapon();
+          look(c.getEyePosition());
+          Mod.mc().gameMode.attack(me(), c);
+          me().swing(InteractionHand.MAIN_HAND, me().getMainHandItem().getAttackAnimation(), false);
+        }
+        if (c.getSwellDir() <= 0) {
+          // let it walk into reach instead of running circles around it
+          away = null; walk(false, false, false); look(c.getEyePosition());
+          return null;
+        }
+        Vec3 from = c.position();
+        if (away == null) away = new Go(p -> p.distToCenterSqr(from) > 100 && Nav.floor(p.below()), p -> Math.max(0, 11 - Math.sqrt(p.distToCenterSqr(from))), false, true);
+        if (away.tick() != null) away = null;
+        return null;
+      }
+      away = null;
       if (!me().isWithinEntityInteractionRange(e, -0.3) || !me().hasLineOfSight(e)) {
         if (go == null || age % 20 == 0) go = Go.near(e.blockPosition(), 2, false);
         String r = go.tick();

@@ -158,7 +158,8 @@ public class FoodChain extends SingleTaskChain {
 
         boolean wantsBite = hasFood && (needsToEat() || requestFillup) && cachedPerfectFood.isPresent() &&
                 !mod.getMLGBucketChain().isChorusFruiting() && !mod.getPlayer().isBlocking();
-        boolean enemyStops = wantsBite && areEnemiesNearby(mod);
+        // nearly dead, eating beats waiting for the mobs to leave
+        boolean enemyStops = wantsBite && mod.getPlayer().getHealth() > 8 && areEnemiesNearby(mod);
         if (wantsBite && !enemyStops) {
 
             Item toUse = cachedPerfectFood.get();

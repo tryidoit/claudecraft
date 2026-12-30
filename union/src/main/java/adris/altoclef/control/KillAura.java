@@ -123,8 +123,10 @@ public class KillAura {
                 ItemStack shieldSlot = StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT);
                 if (shieldSlot.getItem() != Items.SHIELD) {
                     mod.getSlotHandler().forceEquipItemToOffhand(Items.SHIELD);
-                } else if (!WorldHelper.isSurroundedByHostiles()) {
+                } else if (!WorldHelper.isSurroundedByHostiles() && threatens(mod, entities.get())) {
                     startShielding(mod);
+                } else {
+                    stopShielding(mod);
                 }
             }
             performDelayedAttack(mod);
@@ -252,6 +254,12 @@ public class KillAura {
                 }
             }
         }
+    }
+
+    /** Worth raising the shield for: in melee reach or drawing a weapon, and not while hurt and able to eat. */
+    private static boolean threatens(AltoClef mod, Entity e) {
+        if (mod.getPlayer().getHealth() <= 8 && mod.getFoodChain().hasFood()) return false;
+        return e.distanceToSqr(mod.getPlayer()) < 20 || e instanceof net.minecraft.world.entity.LivingEntity l && l.isUsingItem();
     }
 
     public void startShielding(AltoClef mod) {

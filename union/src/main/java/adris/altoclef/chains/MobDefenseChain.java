@@ -1539,6 +1539,8 @@ public class MobDefenseChain extends SingleTaskChain {
                 boolean shouldForce = false;
                 if (mod.getBehaviour().shouldExcludeFromForcefield(entity)) continue;
                 if (AbstractKillEntityTask.hasImmunity(entity)) continue;
+                // punching a creeper in passing lights it
+                if (entity instanceof Creeper) continue;
                 if (entity instanceof Mob) {
                     if (EntityHelper.isProbablyHostileToPlayer(mod, entity)) {
                         if (LookHelper.seesPlayer(entity, mod.getPlayer(), 10)) {
@@ -2116,7 +2118,7 @@ public class MobDefenseChain extends SingleTaskChain {
         // If we merely force field them, we will run into them and get the wither effect which will kill us.
 
         Class<?>[] dangerousMobs = new Class[]{Entities.WARDEN, WitherBoss.class, WitherSkeleton.class,
-                HoglinBase.class, Zoglin.class, PiglinBrute.class, Vindicator.class};
+                Hoglin.class, Zoglin.class, PiglinBrute.class, Vindicator.class};
 
         double range = SAFE_KEEP_DISTANCE - 2;
 

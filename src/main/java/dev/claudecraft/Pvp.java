@@ -149,6 +149,8 @@ final class Pvp implements Script.Op {
     for (int a = 0; a < 4; a++) {
       ItemStack on = p.getItemBySlot(worn.get(a));
       if (on.is(Items.ELYTRA)) continue;
+      // the one gold piece keeps piglins calm, however weak it is
+      if (p.level().dimension() == net.minecraft.world.level.Level.NETHER && rank(on) == 2) continue;
       int best = -1, score = rank(on);
       for (int s = 9; s < 45; s++) { ItemStack it = menu.getSlot(s).getItem(); if (it.is(tags.get(a)) && rank(it) > score) { score = rank(it); best = s; } }
       if (best >= 0) { click(best, 0, ContainerInput.PICKUP); click(5 + a, 0, ContainerInput.PICKUP); click(best, 0, ContainerInput.PICKUP); return; }
