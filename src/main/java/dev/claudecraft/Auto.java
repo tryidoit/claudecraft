@@ -216,7 +216,7 @@ final class Auto {
     var b = AltoClef.getInstance();
     boolean exempt = Set.of("wait", "sleep", "follow", "idle").contains(cmd) || p.isSleeping() || fighting()
         || adris.altoclef.tasks.movement.NightShelterTask.holding()
-        || p.containerMenu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu
+        || p.containerMenu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu f && f.isLit()
         || b.getFoodChain().isTryingToEat()
         || b.getTaskRunner().getCurrentTaskChain() == b.getMobDefenseChain() && b.getTaskRunner().isActive();
     long cell = net.minecraft.core.BlockPos.asLong(at.getX() >> 1, at.getY() >> 1, at.getZ() >> 1);
