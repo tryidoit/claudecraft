@@ -86,6 +86,7 @@ final class Auto {
     if (active()) stop("replaced");
     Bot.stop("job started");
     if (Mod.mc().player.getAbilities().instabuild) Backup.hold(false);
+    unpause();
     run = next; rule = ruleName; alert = null;
     loop = new LoopGuard(); crumbs.clear(); broken.clear(); most.clear(); most.putAll(inv()); stubborn = cracking = null; achieved = false;
     synchronized (log) { log.clear(); }
@@ -121,6 +122,7 @@ final class Auto {
   }
 
   private static void finish(String head) {
+    unpause();
     if (run == null) return;
     boolean bad = head.startsWith("err") || head.startsWith("stopped") || head.startsWith("replaced");
     StringBuilder b = new StringBuilder(head).append(' ').append((System.currentTimeMillis() - start) / 1000).append('s');
@@ -301,42 +303,47 @@ final class Auto {
     return (food < 10 || food < 18 && p.getHealth() < p.getMaxHealth()) && hasFood();
   }
 
-  /** builds and plain jobs run no AltoClef task, so nothing would eat or fight: lend them one until it is safe */
-  private static void survive(long t) {
+  /** builds and plain jobs run no AltoClef task, so nothing would eat or fight: hold the job and lend them one until it is safe */
+  private static Script.Op pause;
+  private static void unpause() { if (pause != null) { pause.cancel(); pause = null; } surviving = false; }
+  /** true while the job is held */
+  private static boolean survive(long t) {
     var p = Mod.mc().player; var b = AltoClef.getInstance();
+    if (pause != null) {
+      if (pause.tick() != null) { pause = null; surviving = false; nextSurvive = System.currentTimeMillis() + 5000; Bot.walk(false, false, false); }
+      return true;
+    }
     String cmd = run.command().split(" +")[0];
-    if (surviving || t < nextSurvive || p.getAbilities().instabuild || p.isSpectator() || p.isSleeping() || fighting() || cmd.equals("idle") || cmd.equals("sleep")
-        || b.getTaskRunner().isActive() && b.getUserTaskChain().isActive()) return;
-    if (!threat() && !(hungry())) return;  // the food chain decides, or it would pause for nothing
+    if (t < nextSurvive || p.getAbilities().instabuild || p.isSpectator() || p.isSleeping() || p.isDeadOrDying() || fighting() || cmd.equals("idle") || cmd.equals("sleep")
+        || b.getTaskRunner().isActive() && b.getUserTaskChain().isActive()) return false;
+    if (!threat() && !hungry()) return false;  // the food chain decides, or it would pause for nothing
     surviving = true;
     var from = p.blockPosition();
     Script.Op idle = Jobs.union("idle");
-    // back to the very spot afterwards, so the command starts again from where it was
     var back = new Bot.Go(q -> q.equals(from), q -> Math.sqrt(q.distSqr(from)), false, false);
     log.add("stopped to eat or defend at " + from.toShortString()); System.out.println("[ClaudeCraft] survival pause at " + from.toShortString());
-    adris.altoclef.control.Nav.cancelAll();
-    run.interrupt(new Script.Op() {
+    Builder.suspend(); adris.altoclef.control.Nav.cancelAll(); Bot.walk(false, false, false);
+    pause = new Script.Op() {
       int ticks; boolean safe;
-      private String over(String r) { surviving = false; nextSurvive = System.currentTimeMillis() + 5000; Bot.walk(false, false, false); return r; }
       public String tick() {
         if (!safe) {
           String r = idle.tick();
-          boolean done = ++ticks > 60 && !threat() && !b.getFoodChain().isTryingToEat() && !(hungry());
+          boolean done = ++ticks > 60 && !threat() && !b.getFoodChain().isTryingToEat() && !hungry();
           if (r == null && !done && ticks < 1200) return null;
           idle.cancel(); safe = true; ticks = 0; return null;
         }
-        String r = ++ticks < 300 ? back.tick() : "ok";
-        return r == null ? null : over("ok");
+        return ++ticks < 300 && back.tick() == null ? null : "ok";  // back to where the job was
       }
-      public void cancel() { if (!safe) idle.cancel(); over("ok"); }
-    });
+      public void cancel() { if (!safe) idle.cancel(); Bot.walk(false, false, false); }
+    };
+    return true;
   }
 
   static void tick() {
     var p = Mod.mc().player;
     if (p == null) { run = null; reply("left the world"); return; }
     long t = System.currentTimeMillis();
-    survive(t);
+    if (survive(t)) { if (++ticks % 20 == 0 && p.getHealth() <= 6) alert("low health"); if (waiter != null && t > deadline) reply(progress()); return; }
     String end = run.step();
     adris.altoclef.chains.MobDefenseChain.fightOrdered = end == null && isFight(run.command());
     if (end != null) { finish(end); return; }

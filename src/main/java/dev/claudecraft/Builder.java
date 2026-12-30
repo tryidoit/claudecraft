@@ -211,16 +211,29 @@ final class Builder implements Script.Op {
     return b.toString();
   }
 
-  private boolean returning, otherDim;
+  private boolean returning, otherDim, suspended;
+  /** the builder that is placing now; Baritone runs it on its own, so a survival pause must take it away */
+  private static Builder current;
+  static void suspend() {
+    Builder b = current;
+    if (b == null || !b.building || b.gather != null || b.travel != null) return;
+    Turbo.stop();
+    var bp = BaritoneAPI.getProvider().getPrimaryBaritone().getBuilderProcess(); bp.onLostControl();
+    BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+    b.building = false; b.suspended = true;
+  }
   private String dim;
   /** after gathering: back to the right dimension, then near enough to read the slice, then build */
   private String back() {
     if (!World.dim().equals(dim)) { otherDim = true; travel = Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT)); return null; }
-    for (BlockPos q : batch.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
+    for (BlockPos q : (batch != null ? batch : plan).keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
     build(); return null;
   }
   @Override public String tick() {
+    current = this;
+    if (suspended) { suspended = false; return back(); }
     String r = step();
+    if (r != null) current = null;
     if (r != null) adris.altoclef.util.helpers.ItemHelper.KEEP.clear();
     return r;
   }
@@ -286,6 +299,7 @@ final class Builder implements Script.Op {
   }
 
   @Override public void cancel() {
+    if (current == this) current = null;
     adris.altoclef.util.helpers.ItemHelper.KEEP.clear();
     if (gather != null) gather.cancel();
     if (travel != null) travel.cancel();
