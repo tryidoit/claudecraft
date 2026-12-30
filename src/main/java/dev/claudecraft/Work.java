@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Everyday jobs, each written as a stream of ordinary commands. */
 final class Work {
-  static final Set<String> VERBS = Set.of("sleep", "kill", "farm", "breed", "light", "stripmine", "vein", "chop", "clear", "take", "put", "where", "fetch", "restock", "sort");
+  static final Set<String> VERBS = Set.of("sleep", "kill", "farm", "breed", "light", "stripmine", "vein", "chop", "clear", "take", "put", "where", "fetch", "restock", "sort", "recover");
 
   static Script.Op op(String[] w) {
     return switch (w[0]) {
@@ -36,6 +36,7 @@ final class Work {
       case "take", "put" -> transfer(World.pos(w[1]), w[0].equals("take"), w.length > 2 ? w[2] : null, arg(w, 3, 0));
       case "where" -> { String r = Stock.where(w[1]); yield new Jobs.Done("=" + (r.isEmpty() ? "no opened container has " + w[1] : r)); }
       case "fetch" -> fetch(w[1], arg(w, 2, 1), String.join(" ", w));
+      case "recover" -> recover(new BlockPos(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3])), w[4]);
       case "restock" -> {
         int[] i = {1};
         yield Jobs.seq(last -> {
@@ -76,6 +77,19 @@ final class Work {
   }
 
   /** walks over dropped items near a spot, a few at most */
+  /** go back to where the bot died and pick up what lies there */
+  private static Script.Op recover(BlockPos at, String dim) {
+    int[] step = {0};
+    return Jobs.seq(last -> {
+      if (last.startsWith("err")) return new Jobs.Done(last);
+      return switch (step[0]++) {
+        case 0 -> World.dim().equals(dim) ? () -> "ok" : Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT));
+        case 1 -> Jobs.go(at.getX() + " " + at.getY() + " " + at.getZ());
+        case 2 -> pickup(at, 8);
+        default -> new Jobs.Done("ok");
+      };
+    });
+  }
   private static Script.Op pickup(BlockPos around, int r) {
     Set<Integer> tried = new HashSet<>();
     int[] wait = {0};
@@ -83,7 +97,7 @@ final class Work {
       // a fresh drop takes a few ticks to show up
       if (wait[0] == 0) return () -> ++wait[0] < 10 ? null : "ok";
       Entity e = nearest(r * 2, x -> x instanceof ItemEntity && !tried.contains(x.getId()) && x.blockPosition().distSqr(around) <= r * r);
-      if (e == null || tried.size() >= 12) return new Jobs.Done("ok");
+      if (e == null || tried.size() >= (r >= 8 ? 48 : 12)) return new Jobs.Done("ok");
       tried.add(e.getId());
       return walk(e.blockPosition());
     });

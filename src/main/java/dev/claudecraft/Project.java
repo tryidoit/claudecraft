@@ -100,6 +100,12 @@ final class Project {
       JsonObject s = e.getAsJsonObject();
       if (!s.get("status").getAsString().equals("todo")) continue;
       World.anchor();
+      if (Mod.mc().player == null || Mod.mc().player.isDeadOrDying()) return;
+      if (data.has("grave")) {
+        String at = data.remove("grave").getAsString(); save();  // one attempt
+        Auto.start("recover " + at, "recover", null);
+        return;
+      }
       Auto.start(s.get("do").getAsString(), "project:" + s.get("name").getAsString(), null);
       return;
     }
@@ -110,6 +116,16 @@ final class Project {
     Mod.event(end); Mod.say(end);
   }
 
+  /** where the kit was dropped, so the next turn goes and gets it before going on */
+  static void grave(BlockPos at, String dim, boolean again) {
+    if (data() == null) return;
+    int n = again ? data.has("graveTries") ? data.get("graveTries").getAsInt() + 1 : 1 : 0;
+    data.addProperty("graveTries", n);
+    // twice dead on the way there, or nothing to stand on: let it go
+    if (n >= 2 || at.getY() < Mod.mc().level.getMinY()) data.remove("grave");
+    else data.addProperty("grave", at.getX() + " " + at.getY() + " " + at.getZ() + " " + dim);
+    save();
+  }
   /** the outcome of a stage, from Auto */
   static void finished(String stage, String head) {
     if (data() == null || head.startsWith("replaced") || head.startsWith("left world")) return;
@@ -118,6 +134,10 @@ final class Project {
       if (!s.get("name").getAsString().equals(stage) || !s.get("status").getAsString().equals("todo")) continue;
       if (head.startsWith("ok")) { s.addProperty("status", "done"); s.remove("error"); }
       else if (head.startsWith("stopped")) data.addProperty("state", "paused");
+      else if (head.startsWith("err! died") && (s.has("deaths") ? s.get("deaths").getAsInt() : 0) < 3) {
+        // a death is not the stage failing: fetch the kit and try again at once
+        s.addProperty("deaths", (s.has("deaths") ? s.get("deaths").getAsInt() : 0) + 1); s.addProperty("error", head); waitUntil = 0;
+      }
       else {
         int tries = s.get("tries").getAsInt();
         s.addProperty("tries", tries + 1);

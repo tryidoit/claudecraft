@@ -143,6 +143,7 @@ final class Auto {
   static void died() {
     if (run == null || run.command().startsWith("gamer")) return;
     var at = Mod.mc().player.blockPosition();
+    if (Project.running()) Project.grave(at, World.dim(), run.command().startsWith("recover "));
     run.cancel(); Bot.stop("you died"); finish("err! died at " + World.rel(at) + " " + World.dim() + ", drops last 5 minutes");
   }
 
