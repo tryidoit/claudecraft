@@ -181,6 +181,22 @@ public final class MovementHelperB {
     // avoidBreaking — MovementHelper.java:96-144
     // ------------------------------------------------------------------------------------------
 
+    /** An underwater block next to nothing dry below or beside it: breaking it floods nothing new. */
+    private static boolean floodsNothingNew(LevelReader world, int x, int y, int z) {
+        int[][] open = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+        boolean water = isWater(world, x, y + 1, z);
+        for (int[] d : open) {
+            BlockPos n = new BlockPos(x + d[0], y + d[1], z + d[2]);
+            if (isWater(world, n.getX(), n.getY(), n.getZ())) water = true;
+            else if (world.getBlockState(n).getCollisionShape(world, n).isEmpty()) return false;
+        }
+        return water;
+    }
+
+    private static boolean isWater(LevelReader world, int x, int y, int z) {
+        return world.getFluidState(new BlockPos(x, y, z)).is(net.minecraft.tags.FluidTags.WATER);
+    }
+
     public static boolean avoidBreaking(LevelReader world, int x, int y, int z, BlockState state) {
         if (get(world, x, y + 1, z).getBlock() instanceof EndPortalFrameBlock) {
             return true;
@@ -196,14 +212,15 @@ public final class MovementHelperB {
             return true;
         }
         Block b = state.getBlock();
+        boolean wet = floodsNothingNew(world, x, y, z);
         return b instanceof EndPortalFrameBlock
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 // call get directly with x,y,z. no need to make 5 new BlockPos for no reason
-                || avoidAdjacentBreaking(world, x, y + 1, z, true)
-                || avoidAdjacentBreaking(world, x + 1, y, z, false)
-                || avoidAdjacentBreaking(world, x - 1, y, z, false)
-                || avoidAdjacentBreaking(world, x, y, z + 1, false)
-                || avoidAdjacentBreaking(world, x, y, z - 1, false);
+                || (!(wet && isWater(world, x, y + 1, z)) && avoidAdjacentBreaking(world, x, y + 1, z, true))
+                || (!(wet && isWater(world, x + 1, y, z)) && avoidAdjacentBreaking(world, x + 1, y, z, false))
+                || (!(wet && isWater(world, x - 1, y, z)) && avoidAdjacentBreaking(world, x - 1, y, z, false))
+                || (!(wet && isWater(world, x, y, z + 1)) && avoidAdjacentBreaking(world, x, y, z + 1, false))
+                || (!(wet && isWater(world, x, y, z - 1)) && avoidAdjacentBreaking(world, x, y, z - 1, false));
     }
 
     public static boolean avoidAdjacentBreaking(LevelReader world, int x, int y, int z, boolean directlyAbove) {

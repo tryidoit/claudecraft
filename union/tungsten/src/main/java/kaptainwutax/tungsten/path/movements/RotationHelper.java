@@ -420,7 +420,9 @@ public final class RotationHelper {
                 direction.z * blockReachDistance
         );
         // shredder RayTraceUtils.java:63 — getEntityWorld(), not getWorld(), in this MC version
-        return entity.level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, fluidHandling, entity));
+        // From under water a source-only ray hits the water around the eye and nothing else is ever in reach.
+        ClipContext.Fluid fluid = entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? ClipContext.Fluid.NONE : fluidHandling;
+        return entity.level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, fluid, entity));
     }
 
     /**

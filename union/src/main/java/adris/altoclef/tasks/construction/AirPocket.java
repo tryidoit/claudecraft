@@ -1,5 +1,7 @@
 package adris.altoclef.tasks.construction;
 
+import net.minecraft.world.phys.Vec3;
+import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.movement.GetToBlockTask;
@@ -40,9 +42,48 @@ final class AirPocket {
     }
 
     /** Returns the preparation still to do, or null when mining may go ahead. */
+    /** Set while the pocket is steering the player itself. */
+    boolean busy;
+
+    void release(AltoClef mod) {
+        if (!busy) return;
+        busy = false;
+        mod.getInputControls().release(Input.SNEAK);
+        mod.getInputControls().release(Input.MOVE_FORWARD);
+        mod.getInputControls().release(Input.JUMP);
+    }
+
+    /** The middle of the cell, shifted off a door's panel so the player drops past it instead of standing on it. */
+    private static Vec3 aim(AltoClef mod, BlockPos p) {
+        double x = p.getX() + 0.5, z = p.getZ() + 0.5;
+        var shape = mod.getWorld().getBlockState(p).getCollisionShape(mod.getWorld(), p);
+        if (mod.getWorld().getBlockState(p).getBlock() instanceof DoorBlock && !shape.isEmpty()) {
+            x -= (shape.bounds().getCenter().x - 0.5) * 0.3;
+            z -= (shape.bounds().getCenter().z - 0.5) * 0.3;
+        }
+        return new Vec3(x, p.getY(), z);
+    }
+
+    private static double horizontal(AltoClef mod, BlockPos p) {
+        Vec3 a = aim(mod, p);
+        return Math.hypot(mod.getPlayer().getX() - a.x, mod.getPlayer().getZ() - a.z);
+    }
+
     Task step(AltoClef mod, BlockPos target) {
+        if (mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply() / 4) {
+            release(mod);
+            return null;
+        }
         boolean placed = spot != null && mod.getWorld().getBlockState(spot).getBlock() instanceof DoorBlock;
         if (!placed) {
+            for (BlockPos p : BlockPos.betweenClosed(target.offset(-2, 0, -2), target.offset(2, 1, 2))) {
+                BlockState door = mod.getWorld().getBlockState(p);
+                if (door.getBlock() instanceof DoorBlock && door.getValue(DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
+                        && p.distSqr(target) <= 9) {
+                    spot = p.immutable();
+                    return null;
+                }
+            }
             if (!tooSlow(mod, target)) return null;
             spot = find(mod, target);
             if (spot == null) return null;
@@ -50,14 +91,57 @@ final class AirPocket {
             if (!mod.getItemStorage().hasItem(doors)) return TaskCatalogue.getItemTask("wooden_door", 1);
             if (!mod.getWorld().getBlockState(spot.below()).isFaceSturdy(mod.getWorld(), spot.below(), Direction.UP))
                 return new PlaceStructureBlockTask(spot.below());
-            return new PlaceBlockTask(spot, Arrays.stream(doors).map(Block::byItem).toArray(Block[]::new));
+            return sinkAndPlace(mod, doors);
         }
-        if (!mod.getPlayer().blockPosition().equals(spot)) return new GetToBlockTask(spot);
-        // the door panel can hide the target: swing it out of the way
+        if (!mod.getPlayer().blockPosition().equals(spot) || !mod.getPlayer().onGround()) {
+            double far = horizontal(mod, spot);
+            if (far > 3) return new GetWithinRangeOfBlockTask(spot.above(3), 2);
+            moveOver(mod, far);
+            return null;
+        }
+        release(mod);
         if (LookHelper.getReach(target).isEmpty() && System.currentTimeMillis() - lastUse > 2000) {
             lastUse = System.currentTimeMillis();
             LookHelper.lookAt(mod, spot);
             mod.getInputControls().tryPress(Input.CLICK_RIGHT);
+        }
+        return null;
+    }
+
+    /** Walk over the column, then sneak to sink down it. */
+    private void moveOver(AltoClef mod, double far) {
+        busy = true;
+        mod.getInputControls().release(Input.JUMP);
+        if (far > 0.08) {
+            LookHelper.lookAt(mod, new Vec3(aim(mod, spot).x, mod.getPlayer().getEyeY(), aim(mod, spot).z));
+            mod.getInputControls().hold(Input.MOVE_FORWARD);
+        } else {
+            mod.getInputControls().release(Input.MOVE_FORWARD);
+        }
+        if (mod.getPlayer().isInWater() && !mod.getPlayer().onGround()) mod.getInputControls().hold(Input.SNEAK);
+        else mod.getInputControls().release(Input.SNEAK);
+    }
+
+    private Task sinkAndPlace(AltoClef mod, Item[] doors) {
+        double far = horizontal(mod, spot);
+        if (far > 3) return new GetWithinRangeOfBlockTask(spot.above(3), 2);
+        boolean below = mod.getPlayer().getY() < spot.getY() + 2;
+        if (!below && LookHelper.getReach(spot.below(), Direction.UP).isPresent() && mod.getSlotHandler().forceEquipItem(doors)) {
+            release(mod);
+            busy = true;
+            LookHelper.lookAt(mod, spot.below(), Direction.UP);
+            if (System.currentTimeMillis() - lastUse > 500) {
+                lastUse = System.currentTimeMillis();
+                mod.getInputControls().tryPress(Input.CLICK_RIGHT);
+            }
+            return null;
+        }
+        moveOver(mod, far);
+        if (below && far < 0.9) {
+            mod.getInputControls().release(Input.SNEAK);
+            mod.getInputControls().hold(Input.JUMP);
+        } else {
+            mod.getInputControls().release(Input.JUMP);
         }
         return null;
     }
