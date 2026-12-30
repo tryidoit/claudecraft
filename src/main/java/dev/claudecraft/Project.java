@@ -45,6 +45,9 @@ final class Project {
       if (!in.has("do")) return "err every stage needs a do program";
       String program = in.get("do").getAsString();
       try { Script.parse(program); } catch (RuntimeException x) { return "err stage " + (list.size() + 1) + ": " + x.getMessage() + ", nothing was started"; }
+      // a name the catalogue lacks would only fail later, four times over, and block the project
+      for (var m = java.util.regex.Pattern.compile("(^|[;{}]) *get +([a-z0-9_]+)").matcher(program); m.find(); )
+        if (!adris.altoclef.TaskCatalogue.taskExists(m.group(2))) return "err stage " + (list.size() + 1) + ": cannot get '" + m.group(2) + "'" + (m.group(2).equals("food") ? ", the command is: food 40" : ", use a real item id") + ", nothing was started";
       s.addProperty("name", in.has("name") ? in.get("name").getAsString() : "stage" + (list.size() + 1));
       s.addProperty("do", program);
       s.addProperty("optional", in.has("optional") && in.get("optional").getAsBoolean());
