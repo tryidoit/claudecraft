@@ -215,7 +215,7 @@ final class Auto {
     }
     String cmd = run.command().split(" +")[0];
     var b = AltoClef.getInstance();
-    boolean exempt = Set.of("wait", "sleep", "follow", "idle").contains(cmd) || p.isSleeping() || fighting()
+    boolean exempt = surviving || Set.of("wait", "sleep", "follow", "idle").contains(cmd) || p.isSleeping() || fighting()
         || adris.altoclef.tasks.movement.NightShelterTask.holding()
         || p.containerMenu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu f && f.isLit()
         || b.getFoodChain().isTryingToEat()
@@ -276,10 +276,62 @@ final class Auto {
     return best;
   }
 
+  private static boolean surviving; private static long nextSurvive;
+  private static boolean threat() {
+    var p = Mod.mc().player;
+    for (var e : Mod.mc().level.entitiesForRendering())
+      if (e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive() && e.distanceTo(p) < 6 && e instanceof net.minecraft.world.entity.LivingEntity l && p.hasLineOfSight(l)
+          && !e.getType().getDescriptionId().endsWith("enderman") && !e.getType().getDescriptionId().endsWith("zombified_piglin")) return true;
+    return false;
+  }
+  private static boolean hasFood() {
+    var inv = Mod.mc().player.getInventory();
+    for (int i = 0; i < inv.getContainerSize(); i++) if (inv.getItem(i).has(net.minecraft.core.component.DataComponents.FOOD)) return true;
+    return false;
+  }
+
+  /* the food chain only knows what it carries while it runs, so ask here */
+  private static boolean hungry() {
+    var p = Mod.mc().player; int food = p.getFoodData().getFoodLevel();
+    return (food < 10 || food < 18 && p.getHealth() < p.getMaxHealth()) && hasFood();
+  }
+
+  /** builds and plain jobs run no AltoClef task, so nothing would eat or fight: lend them one until it is safe */
+  private static void survive(long t) {
+    var p = Mod.mc().player; var b = AltoClef.getInstance();
+    String cmd = run.command().split(" +")[0];
+    if (surviving || t < nextSurvive || p.getAbilities().instabuild || p.isSpectator() || p.isSleeping() || fighting() || cmd.equals("idle") || cmd.equals("sleep")
+        || b.getTaskRunner().isActive() && b.getUserTaskChain().isActive()) return;
+    if (!threat() && !(hungry())) return;  // the food chain decides, or it would pause for nothing
+    surviving = true;
+    var from = p.blockPosition();
+    Script.Op idle = Jobs.union("idle");
+    // back to the very spot afterwards, so the command starts again from where it was
+    var back = new Bot.Go(q -> q.equals(from), q -> Math.sqrt(q.distSqr(from)), false, false);
+    log.add("stopped to eat or defend at " + from.toShortString()); System.out.println("[ClaudeCraft] survival pause at " + from.toShortString());
+    adris.altoclef.control.Nav.cancelAll();
+    run.interrupt(new Script.Op() {
+      int ticks; boolean safe;
+      private String over(String r) { surviving = false; nextSurvive = System.currentTimeMillis() + 5000; Bot.walk(false, false, false); return r; }
+      public String tick() {
+        if (!safe) {
+          String r = idle.tick();
+          boolean done = ++ticks > 60 && !threat() && !b.getFoodChain().isTryingToEat() && !(hungry());
+          if (r == null && !done && ticks < 1200) return null;
+          idle.cancel(); safe = true; ticks = 0; return null;
+        }
+        String r = ++ticks < 300 ? back.tick() : "ok";
+        return r == null ? null : over("ok");
+      }
+      public void cancel() { if (!safe) idle.cancel(); over("ok"); }
+    });
+  }
+
   static void tick() {
     var p = Mod.mc().player;
     if (p == null) { run = null; reply("left the world"); return; }
     long t = System.currentTimeMillis();
+    survive(t);
     String end = run.step();
     adris.altoclef.chains.MobDefenseChain.fightOrdered = end == null && isFight(run.command());
     if (end != null) { finish(end); return; }
