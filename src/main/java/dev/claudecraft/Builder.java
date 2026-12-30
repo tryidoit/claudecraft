@@ -42,7 +42,7 @@ final class Builder implements Script.Op {
       BlockPos p = e.getKey(); BlockState want = e.getValue();
       if (level.isOutsideBuildHeight(p)) return "y " + p.getY() + " is outside the world height";
       if (!level.getWorldBorder().isWithinBounds(p)) return World.rel(p) + " is outside the world border";
-      if (!level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4)) return World.rel(p) + " is too far away to see, travel closer first";
+      if (!level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4)) { if (farLater) continue; return World.rel(p) + " is too far away to see, travel closer first"; }
       BlockState now = level.getBlockState(p);
       boolean removes = want.isAir() ? !now.isAir() : Turbo.inTheWay(now, want);
       if (!removes) continue;
@@ -68,7 +68,10 @@ final class Builder implements Script.Op {
 
   private String begin() {
     if (plan.isEmpty()) return "ok";
+    // a walking build checks far cells slice by slice, once it is there
+    farLater = !Mod.mc().player.getAbilities().instabuild;
     String bad = invalid(plan, replace, overwrite);
+    farLater = false;
     if (bad == null && !replace) bad = obstacles();
     if (bad != null) { Mod.say("Build refused: " + bad); return "err! " + bad + ", nothing was touched"; }
     var p = Mod.mc().player;
@@ -227,8 +230,11 @@ final class Builder implements Script.Op {
   private String back() {
     if (!World.dim().equals(dim)) { otherDim = true; travel = Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT)); return null; }
     for (BlockPos q : (batch != null ? batch : plan).keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
+    String bad = batch == null ? null : invalid(batch, replace, overwrite);
+    if (bad != null) return "err! " + bad;
     build(); return null;
   }
+  private static boolean farLater;
   @Override public String tick() {
     current = this;
     if (suspended) { suspended = false; return back(); }
@@ -254,7 +260,7 @@ final class Builder implements Script.Op {
       if (r.startsWith("err")) return r;
       if (otherDim) { otherDim = false; if (!World.dim().equals(dim)) return "err could not get back to the " + dim; return back(); }
       if (!returning) return begin();
-      returning = false; build(); return null;
+      returning = false; return back();
     }
     if (gather != null) {
       String r = gather.tick();

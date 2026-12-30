@@ -77,6 +77,13 @@ final class Edit implements Script.Op {
       if (home == null) {
         if (!again || !rest.equals(memoRest)) { memoRest = rest; memoHome = Mod.mc().player.blockPosition().immutable(); memoDim = World.dim(); }
         home = memoHome;
+        // a death or a restart must not move a relative shape: the project remembers where it started
+        if (Project.running()) {
+          var m = Project.anchors();
+          BlockPos kept = m.get("~" + rest.hashCode());
+          if (kept != null) home = kept;
+          else { m.put("~" + rest.hashCode(), home); Project.saveAnchors(m); }
+        }
       }
       if (again && !World.dim().equals(memoDim)) {
         if (went) return "err! edit: could not get back to the " + memoDim;
@@ -97,17 +104,26 @@ final class Edit implements Script.Op {
       if (keep != null) { Project.saveAnchors(anchors); if (!plan.isEmpty()) store(); }
       if (plan.isEmpty()) return "=" + (said.isEmpty() ? "nothing to change" : String.join("; ", said));
       before = new LinkedHashMap<>();
-      plan.keySet().forEach(p -> before.put(p, Mod.mc().level.getBlockState(p)));
+      missing = new java.util.ArrayList<>(plan.keySet());
+      capture();
       List<String> flags = Syntax.words(rest);
       builder = new Builder(plan, flags.contains("replace"), flags.contains("fast"), overwrite);
     }
+    capture();
     String r = builder.tick();
-    if (r != null) { record(); if (keep != null && !r.startsWith("err")) try { java.nio.file.Files.deleteIfExists(keep); } catch (java.io.IOException ignored) { } if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
+    if (r != null) { if (!r.startsWith("err") && Project.running()) { anchors.remove("~" + rest.hashCode()); var m = Project.anchors(); if (m.remove("~" + rest.hashCode()) != null) Project.saveAnchors(m); } record(); if (keep != null && !r.startsWith("err")) try { java.nio.file.Files.deleteIfExists(keep); } catch (java.io.IOException ignored) { } if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
     return r;
   }
 
   @Override public void cancel() { if (travel != null) travel.cancel(); if (builder != null) { builder.cancel(); record(); } }
 
+  private java.util.List<BlockPos> missing = new java.util.ArrayList<>();
+  /** what stood there before, read as soon as the chunk is in: an unloaded one would read as air */
+  private void capture() {
+    if (before == null || missing.isEmpty()) return;
+    var level = Mod.mc().level;
+    missing.removeIf(p -> { if (!level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false; before.put(p, level.getBlockState(p)); return true; });
+  }
   private void record() {
     if (before == null || before.entrySet().stream().allMatch(e -> Mod.mc().level.getBlockState(e.getKey()) == e.getValue())) return;
     if (history == 1) { undo.pollFirst(); redo.push(before); }

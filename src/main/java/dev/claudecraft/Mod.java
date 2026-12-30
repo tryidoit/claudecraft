@@ -55,6 +55,7 @@ public class Mod implements ClientModInitializer {
   public static void save() { try { write(CFG, GSON.toJson(cfg)); } catch (IOException e) { e.printStackTrace(); } }
   private static Boolean focus;
   private static boolean buried;
+  private static long backupRetry;
   static void say(String s) { if (mc().player != null) mc().player.sendSystemMessage(Component.literal("[ClaudeCraft] " + s)); }
 
   @Override public void onInitializeClient() {
@@ -242,7 +243,7 @@ public class Mod implements ClientModInitializer {
     if (!Bot.idle() || !client.hasSingleplayerServer() && !cfg.multiplayer || !memLoad().has("_rules")) return;
     World.anchor();
     if (ruleHost == null) ruleHost = new Jobs();
-    if (Backup.needed()) { Backup.make(err -> {}); return; }
+    if (Backup.needed()) { if (System.currentTimeMillis() >= backupRetry) Backup.make(err -> { if (err != null) backupRetry = System.currentTimeMillis() + 600_000; }); return; }
     String body = ruleHost.pending();
     if (body != null) Auto.start(body, "rule", null);
   }
