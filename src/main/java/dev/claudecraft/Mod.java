@@ -46,7 +46,13 @@ public class Mod implements ClientModInitializer {
     if (events.isEmpty()) return "";
     String s = NL + "!" + String.join(NL + "!", events); events.clear(); return s;
   }
-  public static void save() { try { Files.writeString(CFG, GSON.toJson(cfg)); } catch (IOException e) { e.printStackTrace(); } }
+  /** all or nothing: a game killed mid-write must not leave half a file behind */
+  static void write(Path f, CharSequence text) throws IOException {
+    Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+    Files.writeString(tmp, text);
+    Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+  }
+  public static void save() { try { write(CFG, GSON.toJson(cfg)); } catch (IOException e) { e.printStackTrace(); } }
   private static Boolean focus;
   static void say(String s) { if (mc().player != null) mc().player.sendSystemMessage(Component.literal("[ClaudeCraft] " + s)); }
 
@@ -198,7 +204,7 @@ public class Mod implements ClientModInitializer {
     if (group != null) { if (!m.has(group)) m.add(group, new JsonObject()); in = m.getAsJsonObject(group); }
     if (value == null) in.remove(name); else in.add(name, value);
     Files.createDirectories(memFile().getParent());
-    Files.writeString(memFile(), GSON.toJson(m));
+    write(memFile(), GSON.toJson(m));
   }
   static String memGroup(String group) {
     JsonObject g = memLoad().getAsJsonObject(group);

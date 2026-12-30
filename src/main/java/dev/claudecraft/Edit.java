@@ -123,7 +123,7 @@ final class Edit implements Script.Op {
     if (java.nio.file.Files.exists(keep)) return;
     StringBuilder b = new StringBuilder();
     plan.forEach((p, s) -> b.append(p.getX()).append(' ').append(p.getY()).append(' ').append(p.getZ()).append(' ').append(net.minecraft.world.level.block.Block.getId(s)).append(' ').append(overwrite.contains(p) ? 1 : 0).append((char) 10));
-    try { java.nio.file.Files.createDirectories(keep.getParent()); java.nio.file.Files.writeString(keep, b); } catch (java.io.IOException e) { e.printStackTrace(); }
+    try { java.nio.file.Files.createDirectories(keep.getParent()); Mod.write(keep, b); } catch (java.io.IOException e) { e.printStackTrace(); }
   }
 
   private void load() throws java.io.IOException {

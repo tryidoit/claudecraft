@@ -95,7 +95,7 @@ final class Project {
   /** called a few times a second while nothing else runs */
   static void tick() {
     if (!running() || System.currentTimeMillis() < waitUntil) return;
-    if (Backup.needed()) { waitUntil = System.currentTimeMillis() + 5000; Backup.make(err -> {}); return; }
+    if (Backup.needed()) { waitUntil = System.currentTimeMillis() + 5000; Backup.make(err -> { if (err != null && data != null) { data.addProperty("state", "paused"); save(); Mod.event("project paused, no world backup: " + err); Mod.say("Project paused: the world backup failed (" + err + "). Fix that, then resume it."); } }); return; }
     for (var e : stages()) {
       JsonObject s = e.getAsJsonObject();
       if (!s.get("status").getAsString().equals("todo")) continue;

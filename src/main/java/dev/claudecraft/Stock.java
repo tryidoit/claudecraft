@@ -42,7 +42,7 @@ final class Stock {
     JsonObject all = load(); String key = World.dim() + " " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
     if (c.equals(all.get(key))) return;
     all.add(key, c);
-    try { Files.createDirectories(file().getParent()); Files.writeString(file(), all.toString()); } catch (Exception e) { e.printStackTrace(); }
+    try { Files.createDirectories(file().getParent()); Mod.write(file(), all.toString()); } catch (Exception e) { e.printStackTrace(); }
   }
 
   record Hit(BlockPos pos, String item, int count) {}

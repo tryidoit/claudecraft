@@ -25,7 +25,7 @@ final class World {
     var p = Mod.mc().player;
     ox = Math.abs(p.getX()) > 200 ? (int) Math.round(p.getX() / 100) * 100 : 0;
     oz = Math.abs(p.getZ()) > 200 ? (int) Math.round(p.getZ() / 100) * 100 : 0;
-    try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, ox + "," + oz); anchored = f; } catch (Exception e) { e.printStackTrace(); }
+    try { java.nio.file.Files.createDirectories(f.getParent()); Mod.write(f, ox + "," + oz); anchored = f; } catch (Exception e) { e.printStackTrace(); }
   }
   static BlockPos pos(String s) {
     String[] a = s.split(",");

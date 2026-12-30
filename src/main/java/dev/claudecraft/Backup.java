@@ -33,7 +33,8 @@ final class Backup {
   /** True when the AI is taking over and there is no fresh copy yet. */
   static boolean needed() {
     if (!Minecraft.getInstance().hasSingleplayerServer()) return false;
-    if (Auto.active() || (world().equals(lastWorld) && System.currentTimeMillis() - lastUse < IDLE)) { touch(); return false; }
+    // a project waiting to retry is still the same session, or each retry would rotate out the copy from before it
+    if (Auto.active() || (world().equals(lastWorld) && (System.currentTimeMillis() - lastUse < IDLE || Project.running()))) { touch(); return false; }
     return true;
   }
 
