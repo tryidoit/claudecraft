@@ -34,6 +34,17 @@ final class Edit implements Script.Op {
 
   Edit(String rest) { this.rest = rest; }
 
+  /** where the player stood when the edit began: ~ and ^~ must not move while we walk to see the site */
+  private BlockPos home;
+  private Script.Op travel;
+  private int looks;
+
+  /** an unloaded chunk reads as air, so planning on it would be wrong */
+  private static final class Unseen extends IllegalArgumentException {
+    final BlockPos at;
+    Unseen(BlockPos at) { super("cannot see " + World.rel(at) + ", the parts of this edit are too far apart"); this.at = at; }
+  }
+
   /** one level of the plan being made; reads fall through to the parent, then the world */
   private static final class Layer {
     final Map<BlockPos, BlockState> cells = new LinkedHashMap<>();
@@ -43,6 +54,7 @@ final class Edit implements Script.Op {
     Layer(Layer parent, BlockPos at, Map<String, Integer> vars) { this.parent = parent; this.at = at; this.vars = vars; }
     BlockState read(BlockPos p) {
       for (Layer l = this; l != null; l = l.parent) { BlockState s = l.cells.get(p); if (s != null) return s; }
+      if (!Mod.mc().level.getChunkSource().hasChunk(p.getX() >> 4, p.getZ() >> 4)) throw new Unseen(p.immutable());
       return Mod.mc().level.getBlockState(p);
     }
     void set(BlockPos p, BlockState s) {
@@ -52,11 +64,23 @@ final class Edit implements Script.Op {
   }
 
   @Override public String tick() {
+    if (travel != null) {
+      String t = travel.tick();
+      if (t == null) return null;
+      travel = null;
+      if (t.startsWith("err")) return "err! edit: could not get near the site (" + t + "), nothing was touched";
+    }
     if (builder == null) {
+      if (home == null) home = Mod.mc().player.blockPosition().immutable();
+      said.clear(); overwrite.clear();
       String key = Mod.memFile().toString() + World.dim();
       if (!key.equals(world)) { world = key; anchors.clear(); undo.clear(); redo.clear(); last = null; }
       if (Project.running()) { Project.anchors().forEach(anchors::putIfAbsent); keep = Project.planFile(rest); }
       try { if (keep != null && java.nio.file.Files.exists(keep)) load(); else plan = compile(); }
+      catch (Unseen e) {
+        if (looks++ < 4) { travel = Jobs.go(e.at.getX() + " " + e.at.getZ()); return null; }
+        return "err! edit: " + e.getMessage() + ", nothing was touched";
+      }
       catch (IllegalArgumentException | ArithmeticException | IndexOutOfBoundsException e) { return "err! edit: " + e.getMessage() + (said.isEmpty() ? "" : " (" + String.join("; ", said) + ")") + ", nothing was touched"; }
       catch (java.io.IOException e) { return "err! could not save: " + e.getMessage(); }
       if (dry) return "=" + materials() + (said.isEmpty() ? "" : "; " + String.join("; ", said));
@@ -72,7 +96,7 @@ final class Edit implements Script.Op {
     return r;
   }
 
-  @Override public void cancel() { if (builder != null) { builder.cancel(); record(); } }
+  @Override public void cancel() { if (travel != null) travel.cancel(); if (builder != null) { builder.cancel(); record(); } }
 
   private void record() {
     if (before == null || before.entrySet().stream().allMatch(e -> Mod.mc().level.getBlockState(e.getKey()) == e.getValue())) return;
@@ -122,7 +146,7 @@ final class Edit implements Script.Op {
       overwrite.addAll(m.keySet());
       return new LinkedHashMap<>(m);
     }
-    Layer root = new Layer(null, Mod.mc().player.blockPosition(), new HashMap<>());
+    Layer root = new Layer(null, home, new HashMap<>());
     run(all, root);
     return root.cells;
   }
@@ -155,8 +179,8 @@ final class Edit implements Script.Op {
 
   private BlockPos pos(String s, Layer l) {
     if (s.startsWith("@")) { int[] d = nums(s.substring(1), 3, l); return l.at.offset(d[0], d[1], d[2]); }
-    if (s.startsWith("~")) { int[] d = nums(s.substring(1), 3, l); return Mod.mc().player.blockPosition().offset(d[0], d[1], d[2]); }
-    if (s.startsWith("^~")) { int[] d = nums(s.substring(2), 2, l); var p = Mod.mc().player.blockPosition(); return ground(p.getX() + d[0], p.getZ() + d[1], l); }
+    if (s.startsWith("~")) { int[] d = nums(s.substring(1), 3, l); return home.offset(d[0], d[1], d[2]); }
+    if (s.startsWith("^~")) { int[] d = nums(s.substring(2), 2, l); return ground(home.getX() + d[0], home.getZ() + d[1], l); }
     if (s.startsWith("^")) { int[] d = nums(s.substring(1), 2, l); return ground(d[0] + World.ox, d[1] + World.oz, l); }
     if (s.contains(",") && !Character.isLetter(s.charAt(0))) { int[] d = nums(s, 3, l); return new BlockPos(d[0] + World.ox, d[1], d[2] + World.oz); }
     int plus = s.indexOf('+');

@@ -209,6 +209,7 @@ final class Builder implements Script.Op {
     return b.toString();
   }
 
+  private boolean returning;
   @Override public String tick() {
     if (!started) {
       started = true;
@@ -223,13 +224,17 @@ final class Builder implements Script.Op {
       String r = travel.tick();
       if (r == null) return null;
       travel = null;
-      return r.startsWith("err") ? r : begin();
+      if (r.startsWith("err")) return r;
+      if (!returning) return begin();
+      returning = false; build(); return null;
     }
     if (gather != null) {
       String r = gather.tick();
       if (r == null) return null;
       gather = null;
       if (r.startsWith("err")) return r;
+      // gathering can end far off, where the site is unloaded and reads as air: go back first
+      for (BlockPos q : batch.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
       build(); return null;
     }
     if (!building) return "err build did not start";
