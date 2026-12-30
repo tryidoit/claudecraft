@@ -105,7 +105,7 @@ final class Work {
     };
   }
   private static Script.Op pickup(BlockPos around, int r) {
-    Set<Integer> tried = new HashSet<>();
+    Set<Integer> tried = new HashSet<>(), exact = new HashSet<>();
     int[] wait = {0};
     return Jobs.seq(last -> {
       // a fresh drop takes a few ticks to show up
@@ -113,7 +113,8 @@ final class Work {
       Entity e = nearest(r * 2, x -> x instanceof ItemEntity && !tried.contains(x.getId()) && x.blockPosition().distSqr(around) <= r * r);
       if (e == null || tried.size() >= (r >= 8 ? 48 : 12)) return new Jobs.Done("ok");
       // onto the drop's own block first: a block beside it can be out of pickup range
-      int near = tried.add(e.getId()) ? 0 : 1;
+      int near = exact.add(e.getId()) ? 0 : 1;
+      if (near == 1) tried.add(e.getId());  // second and last try, from beside it
       if (near == 0 && e.blockPosition().distSqr(Mod.mc().player.blockPosition()) > 1024) return walk(e.blockPosition());
       return onto(e.blockPosition(), near);
     });
