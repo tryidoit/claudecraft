@@ -234,15 +234,28 @@ public final class Bot {
   static BlockHitResult sight(BlockPos p) { return sight(me().getEyePosition(), p); }
   private static BlockPos aimed;
   private static int aim;
+  /** best slot of the whole inventory for st: one that gets the drops, not about to break, then fastest */
+  private static int toolSlot(net.minecraft.world.level.block.state.BlockState st) {
+    var inv = me().getInventory(); int best = inv.getSelectedSlot(); float score = score(inv.getItem(best), st);
+    for (int s = 0; s < 36; s++) { float v = score(inv.getItem(s), st); if (v > score) { best = s; score = v; } }
+    return best;
+  }
+  private static float score(net.minecraft.world.item.ItemStack i, net.minecraft.world.level.block.state.BlockState st) {
+    boolean drops = !st.requiresCorrectToolForDrops() || i.isCorrectToolForDrops(st);
+    boolean worn = i.isDamageableItem() && i.getMaxDamage() - i.getDamageValue() <= 2;
+    return (drops ? 10000 : 0) + (worn ? 0 : 5000) + i.getDestroySpeed(st);
+  }
+  private static void equipFor(net.minecraft.world.level.block.state.BlockState st) {
+    var inv = me().getInventory(); int s = toolSlot(st);
+    if (s < 9) inv.setSelectedSlot(s);
+    else if (me().containerMenu == me().inventoryMenu) Mod.mc().gameMode.handleContainerInput(me().inventoryMenu.containerId, s, inv.getSelectedSlot(), net.minecraft.world.inventory.ContainerInput.SWAP, me());
+  }
   /** breaks exactly p; does nothing and returns false if p is hidden */
   static boolean mine(BlockPos p) {
     BlockHitResult h = sight(p);
     if (h == null) { mining = false; return false; }
     if (!mining) {
-      var inv = me().getInventory(); var st = Nav.state(p);
-      int best = inv.getSelectedSlot(); float speed = inv.getItem(best).getDestroySpeed(st);
-      for (int s = 0; s < 9; s++) if (inv.getItem(s).getDestroySpeed(st) > speed) { best = s; speed = inv.getItem(s).getDestroySpeed(st); }
-      inv.setSelectedSlot(best);
+      equipFor(Nav.state(p));
     }
     look(h.getLocation());
     if (!p.equals(aimed)) { aimed = p.immutable(); aim = 0; }
@@ -281,6 +294,8 @@ public final class Bot {
       if (item == null) {
         if (st.isAir() || !st.getFluidState().isEmpty() && st.getCollisionShape(Mod.mc().level, p).isEmpty()) { next(tries > 0); return null; }
         if (st.getDestroySpeed(Mod.mc().level, p) < 0) { skipped++; next(false); return null; }
+        if (!me().getAbilities().instabuild && st.requiresCorrectToolForDrops() && !me().getInventory().getItem(toolSlot(st)).isCorrectToolForDrops(st))
+          return "err need a better tool for " + World.id(st) + " at " + World.rel(p) + " (mined " + ok + ")";
       } else {
         if (!st.canBeReplaced()) { next(tries > 0); return null; }
         if (tries > 3) { skipped++; next(false); return null; }
