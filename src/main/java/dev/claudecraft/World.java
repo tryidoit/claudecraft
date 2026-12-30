@@ -13,9 +13,19 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 final class World {
   static int ox, oz;
+  private static java.nio.file.Path anchored;
+  /** Chosen once per world and kept, so coordinates in saved projects, rules and macros keep meaning the same place. */
   static void anchor() {
+    var m = Mod.memFile(); var f = m.resolveSibling(m.getFileName().toString().replace(".json", ".origin"));
+    if (f.equals(anchored)) return;
+    try {
+      String[] a = java.nio.file.Files.readString(f).trim().split(",");
+      ox = Integer.parseInt(a[0]); oz = Integer.parseInt(a[1]); anchored = f; return;
+    } catch (java.nio.file.NoSuchFileException e) { } catch (Exception e) { e.printStackTrace(); }
     var p = Mod.mc().player;
-    if (Math.abs(p.getX() - ox) > 200 || Math.abs(p.getZ() - oz) > 200) { ox = (int) Math.round(p.getX() / 100) * 100; oz = (int) Math.round(p.getZ() / 100) * 100; }
+    ox = Math.abs(p.getX()) > 200 ? (int) Math.round(p.getX() / 100) * 100 : 0;
+    oz = Math.abs(p.getZ()) > 200 ? (int) Math.round(p.getZ() / 100) * 100 : 0;
+    try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, ox + "," + oz); anchored = f; } catch (Exception e) { e.printStackTrace(); }
   }
   static BlockPos pos(String s) {
     String[] a = s.split(",");

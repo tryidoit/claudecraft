@@ -170,7 +170,7 @@ public class Mod implements ClientModInitializer {
   }
   static String changed() { String d = World.delta(); return d.isEmpty() ? "" : NL + d; }
   static Path memFile() {
-    String k = mc().hasSingleplayerServer() ? mc().getSingleplayerServer().getWorldData().getLevelName() : mc().getCurrentServer() != null ? mc().getCurrentServer().ip : "server";
+    String k = mc().hasSingleplayerServer() ? Backup.world() : mc().getCurrentServer() != null ? mc().getCurrentServer().ip : "server";
     StringBuilder b = new StringBuilder();
     for (char ch : k.toCharArray()) b.append(Character.isLetterOrDigit(ch) || ch == '.' || ch == '-' ? ch : '_');
     return HOME.resolve("memory").resolve(b + ".json");

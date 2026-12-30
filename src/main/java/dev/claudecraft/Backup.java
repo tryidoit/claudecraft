@@ -26,7 +26,7 @@ final class Backup {
   private static boolean saving;
   private static final List<Consumer<String>> queue = new ArrayList<>();
 
-  private static String world() {
+  static String world() {
     return Minecraft.getInstance().getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
   }
 
