@@ -162,6 +162,7 @@ final class Builder implements Script.Op {
       batch.put(q, s);
     }
     batchStart = placed();
+    adris.altoclef.util.helpers.ItemHelper.KEEP.clear(); adris.altoclef.util.helpers.ItemHelper.KEEP.addAll(need.keySet());
     Deque<String> wants = new ArrayDeque<>(need.keySet());
     Set<String> fetched = new HashSet<>();
     gather = Jobs.seq(last -> {
@@ -200,6 +201,7 @@ final class Builder implements Script.Op {
   }
 
   private String end() {
+    adris.altoclef.util.helpers.ItemHelper.KEEP.clear();
     int done = placed();
     Backup.releaseSoon();
     if (done == plan.size()) return "=built " + done + " blocks";
@@ -209,10 +211,17 @@ final class Builder implements Script.Op {
     return b.toString();
   }
 
-  private boolean returning;
+  private boolean returning, otherDim;
+  private String dim;
+  /** after gathering: back to the right dimension, then near enough to read the slice, then build */
+  private String back() {
+    if (!World.dim().equals(dim)) { otherDim = true; travel = Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT)); return null; }
+    for (BlockPos q : batch.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
+    build(); return null;
+  }
   @Override public String tick() {
     if (!started) {
-      started = true;
+      started = true; dim = World.dim();
       BlockPos unseen = null;
       for (BlockPos q : plan.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { unseen = q; break; }
       // a resumed or far off build: walk there first so the blocks can be read
@@ -225,6 +234,7 @@ final class Builder implements Script.Op {
       if (r == null) return null;
       travel = null;
       if (r.startsWith("err")) return r;
+      if (otherDim) { otherDim = false; if (!World.dim().equals(dim)) return "err could not get back to the " + dim; return back(); }
       if (!returning) return begin();
       returning = false; build(); return null;
     }
@@ -234,8 +244,7 @@ final class Builder implements Script.Op {
       gather = null;
       if (r.startsWith("err")) return r;
       // gathering can end far off, where the site is unloaded and reads as air: go back first
-      for (BlockPos q : batch.keySet()) if (!Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4)) { returning = true; travel = Jobs.go(q.getX() + " " + q.getZ()); return null; }
-      build(); return null;
+      return back();
     }
     if (!building) return "err build did not start";
     if (fast && !noTurbo) {
@@ -272,6 +281,7 @@ final class Builder implements Script.Op {
   }
 
   @Override public void cancel() {
+    adris.altoclef.util.helpers.ItemHelper.KEEP.clear();
     if (gather != null) gather.cancel();
     if (travel != null) travel.cancel();
     Turbo.stop();

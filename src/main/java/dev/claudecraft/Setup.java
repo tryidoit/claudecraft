@@ -18,6 +18,13 @@ final class Setup {
     copy(FabricLoader.getInstance().getModContainer("claudecraft").orElseThrow().getOrigin().getPaths().get(0), bridge());
     copy(Path.of(Gson.class.getProtectionDomain().getCodeSource().getLocation().toURI()), Mod.HOME.resolve("gson.jar"));
   }
+  /** an updated mod must not leave an older bridge behind: it offers tools the mod no longer has */
+  static void refresh() {
+    try {
+      Path jar = FabricLoader.getInstance().getModContainer("claudecraft").orElseThrow().getOrigin().getPaths().get(0);
+      if (Files.exists(bridge()) && Files.isRegularFile(jar) && Files.mismatch(jar, bridge()) >= 0) prepare();
+    } catch (Exception e) { e.printStackTrace(); }
+  }
   private static void copy(Path from, Path to) throws Exception {
     try { Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING); }
     catch (java.io.IOException e) { if (!Files.exists(to)) throw e; } // Windows locks a jar in use; the old copy still works

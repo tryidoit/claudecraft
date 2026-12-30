@@ -78,6 +78,7 @@ final class Auto {
   }
 
   static void start(String program, String ruleName, Consumer<String> cb) {
+    World.anchor();
     Jobs jobs = host == null ? host = new Jobs() : host;
     Script.Run next;
     try { next = new Script.Run(program, jobs); }

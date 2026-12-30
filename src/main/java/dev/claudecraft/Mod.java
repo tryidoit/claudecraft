@@ -60,6 +60,7 @@ public class Mod implements ClientModInitializer {
     try { if (Files.exists(CFG)) cfg = GSON.fromJson(Files.readString(CFG), Cfg.class); } catch (Exception e) { e.printStackTrace(); }
     if (cfg.token == null) cfg.token = UUID.randomUUID().toString();
     save();
+    Setup.refresh();
     panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.claudecraft.stop", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
     Brand.quietStartup();
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> Commands.register(dispatcher));

@@ -412,10 +412,14 @@ public class ItemHelper {
         return !stack.isEmpty() && ItemVer.isFood(stack) && !isStackProtected(mod, stack);
     }
 
+    /** Material a build has gathered or is gathering: never garbage. Item id paths. */
+    public static final java.util.Set<String> KEEP = new java.util.HashSet<>();
+
     public static boolean canThrowAwayStack(AltoClef mod, ItemStack stack) {
         // Can't throw away empty stacks!
         if (stack.isEmpty())
             return false;
+        if (KEEP.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath())) return false;
         if (isStackProtected(mod, stack) || mod.getBehaviour().isDiscardProtected(stack.getItem()))
             return false;
         return mod.getModSettings().isThrowaway(stack.getItem()) || mod.getModSettings().shouldThrowawayUnusedItems();

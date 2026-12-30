@@ -60,7 +60,7 @@ final class Backup {
         if (size(from) + (500L << 20) > Files.getFileStore(dir).getUsableSpace()) throw new IOException("not enough disk space");
         copy(from, dir.resolve("world"));
         Files.createFile(dir.resolve("complete"));
-        prune(name);
+        try { prune(name); } catch (Exception e) { e.printStackTrace(); }  // a failed tidy-up must not delete the new backup
       } catch (Exception e) {
         e.printStackTrace();
         error = String.valueOf(e.getMessage());
