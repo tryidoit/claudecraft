@@ -139,7 +139,7 @@ final class Backup {
         CompoundTag tag = NbtIo.readCompressed(data, NbtAccounter.unlimitedHeap());
         var ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         var saved = net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), tag);
-        Inventories.keep(player);
+        if (!Inventories.keep(player)) throw new java.io.IOException("could not back up the current inventory first");
         player.getInventory().load(saved.listOrEmpty("Inventory", net.minecraft.world.ItemStackWithSlot.CODEC));
         java.util.Optional.of(saved.read("equipment", net.minecraft.world.entity.EntityEquipment.CODEC).orElseGet(net.minecraft.world.entity.EntityEquipment::new)).ifPresent(q -> {
           for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) if (slot != net.minecraft.world.entity.EquipmentSlot.MAINHAND) player.setItemSlot(slot, q.get(slot));
