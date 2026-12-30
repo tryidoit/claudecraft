@@ -85,7 +85,7 @@ final class Work {
       return switch (step[0]++) {
         case 0 -> World.dim().equals(dim) ? () -> "ok" : Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT));
         case 1 -> Jobs.go(at.getX() + " " + at.getY() + " " + at.getZ());
-        case 2 -> pickup(at, 8);
+        case 2 -> pickup(at, 16);  // drops slide and fall
         default -> new Jobs.Done("ok");
       };
     });
