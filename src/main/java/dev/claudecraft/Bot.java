@@ -48,6 +48,21 @@ public final class Bot {
     queue.clear(); current = null; fleeing = false; sneak = false; sprint = false; release();
     if (done != null) { var d = done; done = null; d.accept(results + "err " + why); }
   }
+  private static Object[] aside;
+  /** a survival pause holds the running action instead of failing it */
+  @SuppressWarnings("unchecked")
+  static void aside() {
+    if (current == null && done == null && queue.isEmpty()) return;
+    aside = new Object[] {current, done, new java.util.ArrayList<>(queue), results.toString(), deadline - System.currentTimeMillis(), fleeing};
+    current = null; done = null; queue.clear(); results.setLength(0); fleeing = false; release();
+  }
+  @SuppressWarnings("unchecked")
+  static void back() {
+    if (aside == null) return;
+    current = (Task) aside[0]; done = (Consumer<String>) aside[1]; queue.clear(); queue.addAll((java.util.List<Supplier<Task>>) aside[2]);
+    results.setLength(0); results.append((String) aside[3]); deadline = System.currentTimeMillis() + (Long) aside[4]; fleeing = (Boolean) aside[5]; aside = null;
+  }
+  static void drop() { aside = null; }
   static void release() {
     var o = Mod.mc().options;
     for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyUse, o.keyAttack}) k.setDown(false);

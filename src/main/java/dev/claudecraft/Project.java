@@ -106,9 +106,14 @@ final class Project {
       World.anchor();
       if (Mod.mc().player == null || Mod.mc().player.isDeadOrDying()) return;
       if (data.has("grave")) {
-        String at = data.remove("grave").getAsString(); save();  // one attempt
-        Auto.start("recover " + at, "recover", null);
-        return;
+        // kept until fetched, two attempts at most
+        int n = data.has("graveTries") ? data.get("graveTries").getAsInt() : 0;
+        if (n < 2) {
+          String at = data.get("grave").getAsString(); data.addProperty("graveTries", n + 1); save();
+          Auto.start("recover " + at, "recover", null);
+          return;
+        }
+        data.remove("grave"); save();
       }
       Auto.start(s.get("do").getAsString(), "project:" + s.get("name").getAsString(), null);
       return;
@@ -123,13 +128,14 @@ final class Project {
   /** where the kit was dropped, so the next turn goes and gets it before going on */
   static void grave(BlockPos at, String dim, boolean again) {
     if (data() == null) return;
-    int n = again ? data.has("graveTries") ? data.get("graveTries").getAsInt() + 1 : 1 : 0;
-    data.addProperty("graveTries", n);
-    // twice dead on the way there, or nothing to stand on: let it go
-    if (n >= 2 || at.getY() < Mod.mc().level.getMinY()) data.remove("grave");
+    // dying on the way back leaves the first spot: that is where the kit is
+    if (again && data.has("grave")) return;
+    data.addProperty("graveTries", 0);
+    if (at.getY() < Mod.mc().level.getMinY()) data.remove("grave");
     else data.addProperty("grave", at.getX() + " " + at.getY() + " " + at.getZ() + " " + dim);
     save();
   }
+  static void recovered() { if (data() != null && data.has("grave")) { data.remove("grave"); save(); } }
   /** the outcome of a stage, from Auto */
   static void finished(String stage, String head) {
     if (data() == null || head.startsWith("replaced") || head.startsWith("left world")) return;

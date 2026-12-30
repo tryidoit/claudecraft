@@ -176,7 +176,7 @@ final class Inv {
       clickSlot(0, 0, ContainerInput.QUICK_MOVE);
       int got = Jobs.count(item) - had;
       if (got <= 0) return "err no room for " + item + "; made " + st[1];
-      st[1] += got;
+      st[1] += got; Auto.made();
       if (st[1] >= want) return "ok crafted " + st[1] + " " + item;
       st[0] = 0; return null;
     };

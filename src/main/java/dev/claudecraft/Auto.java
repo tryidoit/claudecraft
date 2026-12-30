@@ -179,6 +179,8 @@ final class Auto {
   private static boolean achieved;
   /** real work that leaves no new item or block behind: a harvest, a kill */
   static void worked() { achieved = produced = true; }
+  /** crafted or gathered goods: putting them away may count again */
+  static void made() { produced = true; }
   private static boolean produced;
   /** what was put away may be gathered again and still count */
   static void stored() {
@@ -318,7 +320,7 @@ final class Auto {
 
   /** builds and plain jobs run no AltoClef task, so nothing would eat or fight: hold the job and lend them one until it is safe */
   private static Script.Op pause;
-  static void unpause() { if (pause != null) { pause.cancel(); pause = null; } surviving = false; }
+  static void unpause() { if (pause != null) { pause.cancel(); pause = null; Bot.drop(); } surviving = false; }
   /** a running project is watched over between its stages too; true while it is being held */
   static boolean idleGuard() { return Bot.idle() && survive(System.currentTimeMillis()); }
   /** true while the job is held */
@@ -327,7 +329,7 @@ final class Auto {
     if (pause != null) {
       if (p.isDeadOrDying()) { unpause(); return false; }
       if (pause.tick() != null) {
-        pause = null; surviving = false; Bot.walk(false, false, false);
+        pause = null; surviving = false; Bot.walk(false, false, false); Bot.back();
         if (run != null) { run.shift(t - held); loop.sample(t, 0, false, true); }
       }
       return true;
@@ -345,7 +347,7 @@ final class Auto {
     if (kind == null) return false;
     held = t;
     log.add("stopped to " + kind.name().toLowerCase(java.util.Locale.ROOT) + " at " + p.blockPosition().toShortString()); System.out.println("[ClaudeCraft] survival pause " + kind + " at " + p.blockPosition().toShortString());
-    Builder.suspend(); adris.altoclef.control.Nav.cancelAll(); Bot.walk(false, false, false);
+    Builder.suspend(); Bot.aside(); adris.altoclef.control.Nav.cancelAll(); Bot.walk(false, false, false);
     pause = watch(kind); surviving = true;
     return true;
   }

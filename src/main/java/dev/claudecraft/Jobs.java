@@ -118,6 +118,7 @@ final class Jobs implements Script.Host {
         if (counted && BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.withDefaultNamespace(w[1])) && count(w[1]) < before + want)
           return "err got only " + (count(w[1]) - before) + " of " + want + " " + w[1];
         if (main != null && !main.isFinished()) return "err the game is not beaten yet";
+        if (counted) Auto.made();
         GOALS.remove(line);
         return "ok";
       }

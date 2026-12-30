@@ -90,7 +90,7 @@ final class Work {
         case 0 -> World.dim().equals(dim) ? () -> "ok" : Jobs.go(dim.replace("the_", "").toUpperCase(java.util.Locale.ROOT));
         case 1 -> Jobs.go(at.getX() + " " + at.getY() + " " + at.getZ());
         case 2 -> pickup(at, 16);  // drops slide and fall
-        default -> new Jobs.Done("ok");
+        default -> { Project.recovered(); yield new Jobs.Done("ok"); }
       };
     });
   }
@@ -332,7 +332,8 @@ final class Work {
       if (item != null ? !Jobs.matches(n, item) : !take && kit(n)) continue;
       int have = st.getCount() - (!take && mine != null ? mine[menu.getSlot(s).getContainerSlot()] : 0);
       if (have <= 0) continue;
-      if (count > 0 && have > count - moved) {
+      // a stack that also holds the bot's own cannot be shifted whole
+      if (count > 0 && (have > count - moved || !take && mine != null && mine[menu.getSlot(s).getContainerSlot()] > 0)) {
         for (int to = take ? own : 0; to < (take ? size : own) && moved < count && !menu.getSlot(s).getItem().isEmpty(); to++) {
           var there = menu.getSlot(to).getItem();
           int room = there.isEmpty() ? st.getMaxStackSize() : net.minecraft.world.item.ItemStack.isSameItemSameComponents(there, st) ? there.getMaxStackSize() - there.getCount() : 0;
