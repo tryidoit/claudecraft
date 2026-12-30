@@ -274,7 +274,7 @@ final class Work {
         skip.addAll(logs); done[1] = 2; return pickup(base[0], 6);
       }
       if (done[1] == 2) {
-        done[1] = 0; done[0]++;
+        done[1] = 0; if (!at(base[0]).is(BlockTags.LOGS)) done[0]++;  // a tree still standing was not felled
         if (at(base[0]).isAir() && Jobs.count(sapling[0]) > 0) return cmd("place " + sapling[0] + " " + World.rel(base[0]));
       }
       if (done[0] >= trees) return new Jobs.Done("=felled " + done[0] + " trees");

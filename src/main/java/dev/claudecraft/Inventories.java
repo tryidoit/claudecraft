@@ -62,7 +62,7 @@ final class Inventories {
   }
 
   /** Keeps what the player has now, so a restore can itself be undone. Server thread. */
-  static void keep(ServerPlayer p) { save(of(p)); prune(); }
+  static boolean keep(ServerPlayer p) { boolean ok = save(of(p)) != null; prune(); return ok; }
 
   static void begin(String id) {
     try { Files.writeString(pending(), id); } catch (IOException e) { e.printStackTrace(); }
@@ -123,7 +123,7 @@ final class Inventories {
       try {
         var items = read(f);
         if (same(items, of(player))) { mc.execute(() -> Mod.say("You already have that inventory.")); return; }
-        keep(player);
+        if (!keep(player)) { mc.execute(() -> Mod.say("Not restored: your current inventory could not be backed up first.")); return; }
         for (int i = 0; i < items.size(); i++) player.getInventory().setItem(i, items.get(i));
         player.inventoryMenu.broadcastFullState();
         mc.execute(() -> Mod.say("Inventory restored. The one you just had is in /cc inventory."));
