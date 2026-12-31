@@ -238,6 +238,9 @@ final class Auto {
     var p = Mod.mc().player;
     var at = p.blockPosition();
     var b = AltoClef.getInstance();
+    // a drop lying this close through a whole quiet window cannot be picked up; the restarted task must not chase it again
+    for (var e : Mod.mc().level.entitiesForRendering())
+      if (e instanceof net.minecraft.world.entity.item.ItemEntity && e.tickCount > 600 && e.distanceTo(p) < 8) b.getEntityTracker().requestEntityUnreachableNow(e);
     if (level == LoopGuard.TELL_AI) {
       adris.altoclef.control.Nav.cancelAll();
       run.fail("err! stuck at " + World.rel(at) + ": repeating without progress (tried solid ground, another action, going back)");
