@@ -246,7 +246,9 @@ public class MineAndCollectTask extends ResourceTask {
         public MineOrCollectTask(Block[] blocks, ItemTarget[] targets) {
             _blocks = blocks;
             _targets = targets;
-            _pickupTask = new PickupDroppedItemTask(_targets, true);
+            // the gather decides when it is done: a target of "1 log" already held made the pickup say
+            // Collected every tick and the bot stood by the drop for ever
+            _pickupTask = new PickupDroppedItemTask(Arrays.stream(_targets).map(t -> new ItemTarget(t, 999999)).toArray(ItemTarget[]::new), true);
         }
 
         public void setTargetFilter(java.util.function.Predicate<BlockPos> filter) { _targetFilter = filter; }
