@@ -167,7 +167,7 @@ final class Builder implements Script.Op {
     batchStart = placed();
     adris.altoclef.util.helpers.ItemHelper.KEEP.clear(); adris.altoclef.util.helpers.ItemHelper.KEEP.addAll(need.keySet());
     Deque<String> wants = new ArrayDeque<>(need.keySet());
-    Set<String> fetched = new HashSet<>();
+    Set<String> fetched = new HashSet<>(), chopped = new HashSet<>();
     gather = Jobs.seq(last -> {
       if (last.startsWith("err") && !last.contains("opened containers")) return new Jobs.Done(last);
       while (!wants.isEmpty()) {
@@ -176,6 +176,9 @@ final class Builder implements Script.Op {
         if (lack <= 0) { wants.poll(); continue; }
         int have = stored(item);
         if (have > 0 && fetched.add(item)) return Work.op(new String[] {"fetch", item, "" + Math.min(lack, have)});
+        // felling whole trees is many times faster than gathering wood log by log; get then crafts from them
+        var wood = java.util.regex.Pattern.compile("(oak|spruce|birch|jungle|acacia|dark_oak|cherry|pale_oak)_(planks|log)").matcher(item);
+        if (Mod.cfg.gather && wood.matches() && chopped.add(item)) return Work.chop(99, wood.group(1), wood.group(2).equals("log") ? need.get(item) : Jobs.count(wood.group(1) + "_log") + (lack + 3) / 4);
         wants.poll();
         if (!Mod.cfg.gather) return new Jobs.Done("err! missing " + item + " x" + lack);
         return Jobs.union("get " + item + " " + lack);

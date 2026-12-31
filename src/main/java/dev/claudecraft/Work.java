@@ -36,7 +36,7 @@ final class Work {
       case "light" -> light(Math.min(32, arg(w, 1, 16)));
       case "stripmine" -> stripmine(arg(w, 1, 32), w.length > 2 ? Direction.byName(w[2]) : Mod.mc().player.getDirection());
       case "vein" -> vein(w[1]);
-      case "chop" -> chop(arg(w, 1, 1));
+      case "chop" -> chop(arg(w, 1, 1), null, 0);
       case "take", "put" -> transfer(World.pos(w[1]), w[0].equals("take"), w.length > 2 ? w[2] : null, arg(w, 3, 0));
       case "where" -> { String r = Stock.where(w[1]); yield new Jobs.Done("=" + (r.isEmpty() ? "no opened container has " + w[1] : r)); }
       case "fetch" -> fetch(w[1], arg(w, 2, 1), String.join(" ", w));
@@ -298,7 +298,8 @@ final class Work {
     return false;
   }
 
-  private static Script.Op chop(int trees) {
+  /** kind: only trees of this wood, until that many of its logs are carried, and never an error so a gather can fall back to get */
+  static Script.Op chop(int trees, String kind, int want) {
     int[] done = {0, 0};
     List<BlockPos> logs = new ArrayList<>(); BlockPos[] base = {null}; String[] sapling = {null};
     Set<BlockPos> skip = new HashSet<>();
@@ -312,19 +313,21 @@ final class Work {
         done[1] = 0; if (!at(base[0]).is(BlockTags.LOGS)) done[0]++;  // a tree still standing was not felled
         if (at(base[0]).isAir() && Jobs.count(sapling[0]) > 0) return cmd("place " + sapling[0] + " " + World.rel(base[0]));
       }
+      if (kind != null && Jobs.count(kind + "_log") >= want) return new Jobs.Done("ok");
       if (done[0] >= trees) return new Jobs.Done("=felled " + done[0] + " trees");
       for (BlockPos p : scan(32, 8, q -> !skip.contains(q) && at(q).is(BlockTags.LOGS))) {
         if (skip.contains(p)) continue;
         String id = World.id(at(p));
+        if (kind != null && !id.equals(kind + "_log")) continue;
         List<BlockPos> c = cluster(p, s -> World.id(s).equals(id), 80);
         if (!tree(c)) { skip.addAll(c); continue; }
         c.sort(Comparator.<BlockPos>comparingInt(q -> q.getY()));
         logs.clear(); logs.addAll(c); base[0] = c.get(0);
-        String kind = id.replace("_log", "").replace("stripped_", "");
-        sapling[0] = kind.equals("mangrove") ? "mangrove_propagule" : kind + "_sapling";
+        String type = id.replace("_log", "").replace("stripped_", "");
+        sapling[0] = type.equals("mangrove") ? "mangrove_propagule" : type + "_sapling";
         done[1] = 1; return mine(logs.get(0));
       }
-      return new Jobs.Done(done[0] == 0 ? "err! no tree within 32" : "=felled " + done[0] + " trees, no more near");
+      return new Jobs.Done(kind != null ? "ok" : done[0] == 0 ? "err! no tree within 32" : "=felled " + done[0] + " trees, no more near");
     });
   }
 
