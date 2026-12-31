@@ -45,7 +45,10 @@ final class Project {
     String wood = Theme.wood(theme);
     if (!Work.treeNear(wood)) for (String kind : new String[] {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry"}) if (Work.treeNear(kind)) { wood = kind; break; }
     JsonArray list = new JsonArray();
+    boolean creative = Mod.mc().player != null && Mod.mc().player.getAbilities().instabuild;
     for (var t : Theme.stages(theme, wood, "huge".equals(size))) {
+      // breaking drops nothing in creative, so there is nothing to gather and no need to eat
+      if (creative && (t.name().equals("tools") || t.name().equals("food"))) continue;
       JsonObject s = new JsonObject(); s.addProperty("name", t.name()); s.addProperty("do", t.program()); s.addProperty("optional", t.optional()); list.add(s);
     }
     return start(name.equals("project") ? theme + "-base" : name, list) + " Wood: " + wood + ".";
