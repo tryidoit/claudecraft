@@ -298,6 +298,16 @@ final class Work {
     return false;
   }
 
+  static boolean treeNear(String kind) {
+    Set<BlockPos> seen = new HashSet<>();
+    for (BlockPos p : scan(32, 8, q -> at(q).is(BlockTags.LOGS))) {
+      if (seen.contains(p) || !World.id(at(p)).equals(kind + "_log")) continue;
+      List<BlockPos> c = cluster(p, s -> World.id(s).equals(kind + "_log"), 80);
+      if (tree(c)) return true;
+      seen.addAll(c);
+    }
+    return false;
+  }
   /** kind: only trees of this wood, until that many of its logs are carried, and never an error so a gather can fall back to get */
   static Script.Op chop(int trees, String kind, int want) {
     int[] done = {0, 0};

@@ -167,7 +167,7 @@ final class Builder implements Script.Op {
     batchStart = placed();
     adris.altoclef.util.helpers.ItemHelper.KEEP.clear(); adris.altoclef.util.helpers.ItemHelper.KEEP.addAll(need.keySet());
     Deque<String> wants = new ArrayDeque<>(need.keySet());
-    Set<String> fetched = new HashSet<>(), chopped = new HashSet<>();
+    Set<String> fetched = new HashSet<>();
     gather = Jobs.seq(last -> {
       if (last.startsWith("err") && !last.contains("opened containers")) return new Jobs.Done(last);
       while (!wants.isEmpty()) {
@@ -176,16 +176,38 @@ final class Builder implements Script.Op {
         if (lack <= 0) { wants.poll(); continue; }
         int have = stored(item);
         if (have > 0 && fetched.add(item)) return Work.op(new String[] {"fetch", item, "" + Math.min(lack, have)});
-        // felling whole trees is many times faster than gathering wood log by log; get then crafts from them
-        var wood = java.util.regex.Pattern.compile("(oak|spruce|birch|jungle|acacia|dark_oak|cherry|pale_oak)_(planks|log)").matcher(item);
-        if (Mod.cfg.gather && wood.matches() && chopped.add(item)) return Work.chop(99, wood.group(1), wood.group(2).equals("log") ? need.get(item) : Jobs.count(wood.group(1) + "_log") + (lack + 3) / 4);
         wants.poll();
         if (!Mod.cfg.gather) return new Jobs.Done("err! missing " + item + " x" + lack);
-        return Jobs.union("get " + item + " " + lack);
+        var wood = java.util.regex.Pattern.compile("(oak|spruce|birch|jungle|acacia|dark_oak|cherry|pale_oak)_(planks|log)").matcher(item);
+        if (!wood.matches()) return Jobs.union("get " + item + " " + lack);
+        return wood("get " + item + " " + lack, item, wood.group(1), need.get(item));
       }
       return new Jobs.Done("ok");
     });
     return null;
+  }
+
+  /** get, but whole trees of this wood are felled as soon as one is in range: many times faster than log by log */
+  private static Script.Op wood(String get, String item, String kind, int total) {
+    return new Script.Op() {
+      Script.Op op; boolean chopping; int ticks; BlockPos tried;
+      public String tick() {
+        if (!chopping && (op == null || ++ticks % 100 == 0)) {
+          int logs = item.endsWith("_log") ? total : (total - Jobs.count(item) + 3) / 4;
+          var here = Mod.mc().player.blockPosition();
+          // once per area, so a tree that cannot be reached is not tried forever
+          if (Jobs.count(kind + "_log") < logs && (tried == null || tried.distSqr(here) > 576) && Work.treeNear(kind)) {
+            if (op != null) op.cancel();
+            tried = here; chopping = true; op = Work.chop(99, kind, logs);
+          }
+        }
+        if (op == null) op = Jobs.union(get);
+        String r = op.tick();
+        if (r != null && chopping) { chopping = false; op = null; return null; }
+        return r;
+      }
+      public void cancel() { if (op != null) op.cancel(); }
+    };
   }
 
   private void build() {
