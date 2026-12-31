@@ -56,11 +56,19 @@ final class Project {
     }
     if (running()) Auto.stop("replaced");
     clear();
-    data = new JsonObject(); data.addProperty("name", name); data.addProperty("state", "running"); data.add("stages", list); data.add("anchors", new JsonObject());
+    data = new JsonObject(); data.addProperty("name", name); data.addProperty("state", "running"); data.add("stages", list);
+    var me = Mod.mc().player;
+    if (me != null) data.addProperty("home", me.blockPosition().getX() + " " + me.blockPosition().getY() + " " + me.blockPosition().getZ() + " " + World.dim()); data.add("anchors", new JsonObject());
     waitUntil = 0; save();
     return "started project " + name + ", " + list.size() + " stages. It runs on its own and resumes after a restart once the world is open again; no need to wait or poll.";
   }
 
+  /** where the project was started, in that dimension: "~" in every stage counts from here, wherever gathering left the bot */
+  static BlockPos home() {
+    if (!running() || !data.has("home")) return null;
+    String[] h = data.get("home").getAsString().split(" ");
+    return h[3].equals(World.dim()) ? new BlockPos(Integer.parseInt(h[0]), Integer.parseInt(h[1]), Integer.parseInt(h[2])) : null;
+  }
   static String status() {
     if (data() == null) return "no project";
     int done = 0; StringBuilder b = new StringBuilder();

@@ -75,7 +75,7 @@ final class Edit implements Script.Op {
     }
     if (builder == null) {
       if (home == null) {
-        if (!again || !rest.equals(memoRest)) { memoRest = rest; memoHome = Mod.mc().player.blockPosition().immutable(); memoDim = World.dim(); }
+        if (!again || !rest.equals(memoRest)) { memoRest = rest; memoHome = Project.home() != null ? Project.home() : Mod.mc().player.blockPosition().immutable(); memoDim = World.dim(); }
         home = memoHome;
         // a death or a restart must not move a relative shape: the project remembers where it started
         if (Project.running()) {
