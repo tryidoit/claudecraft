@@ -31,8 +31,9 @@ final class Theme {
   private void box(int x0, int y0, int z0, int x1, int y1, int z1, String b) { s.add("box " + at(x0, y0, z0) + " " + at(x1, y1, z1) + " " + b); }
   private void walls(int x0, int y0, int z0, int x1, int y1, int z1, String b) { s.add("walls " + at(x0, y0, z0) + " " + at(x1, y1, z1) + " " + b); }
   private void set(int x, int y, int z, String b) { s.add("set " + at(x, y, z) + " " + b); }
-  private void done(String name, boolean optional) {
-    out.add(new Stage(name, "edit replace {" + String.join("; ", s) + "}", optional));
+  /** one stubborn building must not stop the rest of the base: all are optional and tried once more at the end */
+  private void done(String name) {
+    out.add(new Stage(name, "edit replace {" + String.join("; ", s) + "}", true));
     s.clear();
   }
 
@@ -57,18 +58,18 @@ final class Theme {
       set(side - 3, 0, z, "chest");
       if (Math.abs(z - c) > 1) set(side + 3, 0, z, "chest");
     }
-    done("storehouse", false);
+    done("storehouse");
     int east = 2 * r - side;
     house(east - 4, c - 5, east + 4, c + 5, east - 4, c);
     set(east + 3, 0, c - 3, "crafting_table");
     for (int z = c - 1; z <= c + 2; z++) set(east + 3, 0, z, "furnace");
     set(east + 3, 0, c + 4, "chest");
-    done("workshop", false);
+    done("workshop");
     house(c - 5, side - 4, c + 5, side + 4, c, side + 4);
-    done("quarters", false);
+    done("quarters");
 
     keep(c, k);
-    done("keep", false);
+    done("keep");
 
     int a = 2, b = 2 * r - 2;
     box(5, 0, a, 2 * r - 5, 3, a, wall());
@@ -79,22 +80,22 @@ final class Theme {
     for (int[] m : new int[][] {{5, a, 2, 0}, {5, b, 2, 0}, {a, 5, 0, 2}, {b, 5, 0, 2}})
       s.add("repeat " + merlons + " " + m[2] + ",0," + m[3] + " {set " + at(m[0], 4, m[1]) + " " + p.accent + "}");
     box(c - 1, 0, b, c + 1, 2, b, "air");
-    done("wall", false);
+    done("wall");
 
     int i = 1;
-    for (int[] q : new int[][] {{a, a}, {b, a}, {a, b}, {b, b}}) { tower(q[0], q[1], c); done("tower" + i++, false); }
+    for (int[] q : new int[][] {{a, a}, {b, a}, {a, b}, {b, b}}) { tower(q[0], q[1], c); done("tower" + i++); }
 
     box(c - 1, -1, c + k + 1, c + 1, -1, 2 * r, p.path);
     box(side + 5, -1, c - 1, c - k - 1, -1, c + 1, p.path);
     box(c + k + 1, -1, c - 1, east - 5, -1, c + 1, p.path);
     box(c - 1, -1, side + 5, c + 1, -1, c - k - 1, p.path);
-    done("paths", true);
+    done("paths");
 
-    s.addAll(torches); done("lights", true);
-    s.addAll(glass); done("windows", true);
-    s.addAll(doors); done("doors", true);
+    s.addAll(torches); done("lights");
+    s.addAll(glass); done("windows");
+    s.addAll(doors); done("doors");
     for (int x = c - 3; x <= c + 3; x += 2) set(x, 0, side - 3, "white_bed");
-    done("beds", true);
+    done("beds");
   }
 
   private void window(int x, int y, int z) {

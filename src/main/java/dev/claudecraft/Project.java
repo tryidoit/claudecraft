@@ -105,7 +105,7 @@ final class Project {
   static String resume() {
     if (data() == null) return "no project";
     for (var e : stages()) { JsonObject s = e.getAsJsonObject(); if (!s.get("status").getAsString().equals("done")) { s.addProperty("status", "todo"); s.addProperty("tries", 0); s.remove("error"); } }
-    data.addProperty("state", "running"); waitUntil = 0; save();
+    data.remove("secondPass"); data.addProperty("state", "running"); waitUntil = 0; save();
     return status();
   }
 
@@ -151,6 +151,12 @@ final class Project {
     }
     boolean failed = false;
     for (var e : stages()) failed |= e.getAsJsonObject().get("status").getAsString().equals("failed");
+    if (failed && !data.has("secondPass")) {
+      // what was skipped gets one more round: later stages often bring what it lacked
+      data.addProperty("secondPass", true);
+      for (var e : stages()) { JsonObject s = e.getAsJsonObject(); if (s.get("status").getAsString().equals("failed")) { s.addProperty("status", "todo"); s.addProperty("tries", 0); } }
+      save(); return;
+    }
     data.addProperty("state", "done"); save();
     String end = "project " + data.get("name").getAsString() + (failed ? " finished with skipped stages" : " finished");
     Mod.event(end); Mod.say(end);
@@ -182,6 +188,17 @@ final class Project {
     JsonArray a = new JsonArray(); have.forEach(a::add);
     if (!a.equals(data.get("kit"))) { data.add("kit", a); save(); }
   }
+  /** a new high for one edit of the current stage */
+  static void reached(String edit, int n) {
+    if (!running()) return;
+    for (var e : stages()) {
+      JsonObject s = e.getAsJsonObject();
+      if (!s.get("status").getAsString().equals("todo")) continue;
+      if (n > (s.has("best" + edit) ? s.get("best" + edit).getAsInt() : 0)) { s.addProperty("best" + edit, n); s.addProperty("moved", true); save(); }
+      return;
+    }
+  }
+
   static void recovered() { if (data() != null && data.has("grave")) { data.remove("grave"); save(); } }
   /** the outcome of a stage, from Auto */
   static void finished(String stage, String head) {
@@ -189,11 +206,17 @@ final class Project {
     for (var e : stages()) {
       JsonObject s = e.getAsJsonObject();
       if (!s.get("name").getAsString().equals(stage) || !s.get("status").getAsString().equals("todo")) continue;
+      boolean moved = s.remove("moved") != null;
       if (head.startsWith("ok")) { s.addProperty("status", "done"); s.remove("error"); }
       else if (head.startsWith("stopped")) data.addProperty("state", "paused");
       else if (head.startsWith("err! died") && (s.has("deaths") ? s.get("deaths").getAsInt() : 0) < 3) {
         // a death is not the stage failing: fetch the kit and try again at once
         s.addProperty("deaths", (s.has("deaths") ? s.get("deaths").getAsInt() : 0) + 1); s.addProperty("error", head); waitUntil = 0;
+      }
+      else if (moved) {
+        // the build got further than ever before: carry on soon, this does not count against the stage
+        s.addProperty("tries", 0); s.addProperty("error", head.length() > 200 ? head.substring(0, 200) : head);
+        waitUntil = System.currentTimeMillis() + 5000;
       }
       else {
         int tries = s.get("tries").getAsInt();

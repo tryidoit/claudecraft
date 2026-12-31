@@ -111,11 +111,17 @@ final class Edit implements Script.Op {
     }
     capture();
     String r = builder.tick();
+    if (r != null && r.startsWith("err")) reached();
     if (r != null) { if (!r.startsWith("err") && Project.running()) { anchors.remove("~" + rest.hashCode()); var m = Project.anchors(); if (m.remove("~" + rest.hashCode()) != null) Project.saveAnchors(m); } record(); if (keep != null && !r.startsWith("err")) try { java.nio.file.Files.deleteIfExists(keep); } catch (java.io.IOException ignored) { } if (check && !r.startsWith("err!")) verify(); if (!said.isEmpty()) r += "; " + String.join("; ", said); }
     return r;
   }
 
-  @Override public void cancel() { if (travel != null) travel.cancel(); if (builder != null) { builder.cancel(); record(); } }
+  @Override public void cancel() { if (travel != null) travel.cancel(); if (builder != null) { reached(); builder.cancel(); record(); } }
+
+  /** tells the project how far this build got, so an attempt that moved it on costs no retry */
+  private void reached() {
+    if (builder instanceof Builder b && Project.running()) Project.reached(Integer.toHexString(rest.hashCode()), b.progress());
+  }
 
   private java.util.List<BlockPos> missing = new java.util.ArrayList<>();
   /** what stood there before, read as soon as the chunk is in: an unloaded one would read as air */

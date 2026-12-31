@@ -59,6 +59,19 @@ final class Builder implements Script.Op {
     return n;
   }
 
+  /** how far the build has come: solid blocks standing plus materials already carried for the rest. Unloaded ground reads as air, so only solid blocks count */
+  int progress() {
+    int n = 0;
+    Map<String, Integer> missing = new HashMap<>();
+    for (var e : plan.entrySet()) {
+      if (e.getValue().isAir()) continue;
+      if (matches(Mod.mc().level.getBlockState(e.getKey()), e.getValue())) n++;
+      else if (cost(e.getValue()) > 0) missing.merge(item(e.getValue()), cost(e.getValue()), Integer::sum);
+    }
+    for (var e : missing.entrySet()) n += Math.min(e.getValue(), Jobs.count(e.getKey()));
+    return n;
+  }
+
   private String obstacles() {
     List<String> found = new ArrayList<>(); int n = 0;
     for (var e : plan.entrySet())
