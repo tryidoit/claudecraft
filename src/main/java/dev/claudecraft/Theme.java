@@ -94,7 +94,7 @@ final class Theme {
     s.addAll(torches); done("lights");
     s.addAll(glass); done("windows");
     s.addAll(doors); done("doors");
-    for (int x = c - 3; x <= c + 3; x += 2) set(x, 0, side - 3, "white_bed");
+    for (int x = c - 3; x <= c + 3; x += 2) set(x, 0, side, "white_bed");
     done("beds");
   }
 

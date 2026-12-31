@@ -59,12 +59,12 @@ final class Builder implements Script.Op {
     return n;
   }
 
-  /** how far the build has come: solid blocks standing plus materials already carried for the rest. Unloaded ground reads as air, so only solid blocks count */
+  /** how far the build has come: solid blocks standing plus materials already carried for the rest. Unloaded ground reads as air, so cleared cells only count where the chunk is in */
   int progress() {
     int n = 0;
     Map<String, Integer> missing = new HashMap<>();
     for (var e : plan.entrySet()) {
-      if (e.getValue().isAir()) continue;
+      if (e.getValue().isAir()) { BlockPos q = e.getKey(); if (Mod.mc().level.getChunkSource().hasChunk(q.getX() >> 4, q.getZ() >> 4) && Mod.mc().level.getBlockState(q).isAir()) n++; continue; }
       if (matches(Mod.mc().level.getBlockState(e.getKey()), e.getValue())) n++;
       else if (cost(e.getValue()) > 0) missing.merge(item(e.getValue()), cost(e.getValue()), Integer::sum);
     }
