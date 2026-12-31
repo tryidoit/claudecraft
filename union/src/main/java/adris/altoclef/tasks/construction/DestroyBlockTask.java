@@ -606,6 +606,19 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
         }
 
         // Check if there is an active unstuck task and the player is stuck in a block
+        // ClaudeCraft: standing with a leaf under the crosshair, finish that leaf. A sliver of the target
+        // flickering in and out of reach otherwise moves the aim off it at half broken, for ever.
+        if (_ticksSinceMoved > 60 && !mod.getFoodChain().needsToEat()
+                && pos.closerToCenterThan(mod.getPlayer().position(), 4.5)
+                && !mod.getWorld().getBlockState(pos).is(net.minecraft.tags.BlockTags.LEAVES)
+                && net.minecraft.client.Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                && mod.getWorld().getBlockState(hit.getBlockPos()).is(net.minecraft.tags.BlockTags.LEAVES)) {
+            equipBestToolFor(mod, hit.getBlockPos());
+            mod.getInputControls().hold(Input.CLICK_LEFT);
+            _moveChecker.reset();
+            return null;
+        }
+
         if (unstuckTask != null && unstuckTask.isActive() && !unstuckTask.isFinished() && stuckInBlock(mod) != null) {
             setDebugState("Getting unstuck from block.");
             stuckCheck.reset();
