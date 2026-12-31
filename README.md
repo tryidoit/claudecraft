@@ -53,6 +53,8 @@ For big or overnight work the AI sends a project once: named stages, each an ord
 
 This is new: gathering can still stall on some terrain, and shulker boxes and elytra cannot be collected yet. See [docs/roadmap.md](docs/roadmap.md).
 
+For a whole base in one call, give a theme instead of stages: "start a volcano themed base". `medieval`, `nordic`, `desert` and `volcano` each build a walled yard with four towers, a keep, storehouse, workshop and quarters (`size=huge` for a bigger one). The mod picks the flattest dry spot, levels it, and uses whatever wood grows nearby.
+
 ## PvP and independence
 
 `/cc pvp <player|nearest>` (or `pvp` inside `do`) hands the whole fight to the mod: hunting, timed swings, strafing, shield blocking, an axe against shields, golden apples when hurt, totem or shield in the off hand, best armor on. **Fight back vs players** (Settings > Survival, off by default) starts this by itself when a player hits you. Using a combat bot on a public server is against most server rules and can get you banned.

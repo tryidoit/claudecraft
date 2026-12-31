@@ -37,6 +37,20 @@ final class Project {
   private static JsonArray stages() { return data.getAsJsonArray("stages"); }
   static boolean running() { return data() != null && state().equals("running"); }
 
+  /** a built in themed base: the stages are written here, so the AI sends one short call */
+  static String template(String name, String theme, String size) {
+    theme = theme.toLowerCase(java.util.Locale.ROOT);
+    if (!Theme.known(theme)) return "err themes: " + Theme.names() + "; for another one send your own stages";
+    // the wood that grows here beats the theme's favourite, or gathering walks for ever
+    String wood = Theme.wood(theme);
+    if (!Work.treeNear(wood)) for (String kind : new String[] {"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "cherry"}) if (Work.treeNear(kind)) { wood = kind; break; }
+    JsonArray list = new JsonArray();
+    for (var t : Theme.stages(theme, wood, "huge".equals(size))) {
+      JsonObject s = new JsonObject(); s.addProperty("name", t.name()); s.addProperty("do", t.program()); s.addProperty("optional", t.optional()); list.add(s);
+    }
+    return start(name.equals("project") ? theme + "-base" : name, list) + " Wood: " + wood + ".";
+  }
+
   static String start(String name, JsonArray stages) {
     if (stages == null || stages.isEmpty()) return "err give stages: [{name, do, optional}]";
     JsonArray list = new JsonArray();

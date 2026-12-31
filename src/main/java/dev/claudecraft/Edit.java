@@ -92,7 +92,7 @@ final class Edit implements Script.Op {
       said.clear(); overwrite.clear();
       String key = Mod.memFile().toString() + World.dim();
       if (!key.equals(world)) { world = key; anchors.clear(); undo.clear(); redo.clear(); last = null; }
-      if (Project.running()) { Project.anchors().forEach(anchors::putIfAbsent); keep = Project.planFile(rest); }
+      if (Project.running()) { anchors.putAll(Project.anchors()); keep = Project.planFile(rest); }
       try { if (keep != null && java.nio.file.Files.exists(keep)) load(); else plan = compile(); }
       catch (Unseen e) {
         if (looks++ < 4) { travel = Jobs.go(e.at.getX() + " " + e.at.getZ()); return null; }
@@ -532,10 +532,45 @@ final class Edit implements Script.Op {
     said.add(n == 0 ? "verified: all " + last.size() + " match" : n + " wrong: " + String.join(", ", wrong));
   }
 
+  /** the flattest dry spot around where the edit began, for a yard that is levelled afterwards */
+  private void rough(int sx, int sz, int r, Layer l) {
+    var level = Mod.mc().level;
+    List<BlockPos> used = new ArrayList<>();
+    int cx0 = home.getX() - sx / 2, cz0 = home.getZ() - sz / 2;
+    for (int x = (cx0 - r) >> 4; x <= (cx0 + r + sx) >> 4; x++) for (int z = (cz0 - r) >> 4; z <= (cz0 + r + sz) >> 4; z++)
+      if (level.getChunkSource().hasChunk(x, z)) used.addAll(level.getChunk(x, z).getBlockEntities().keySet());
+    // height of each column, or MIN for water and unloaded ground
+    Map<Long, Integer> heights = new HashMap<>();
+    BlockPos best = null; long bestCost = Long.MAX_VALUE;
+    for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
+      int x0 = cx0 + dx, z0 = cz0 + dz, wet = 0, n = 0;
+      List<Integer> ys = new ArrayList<>();
+      for (int x = 0; x < sx; x += 2) for (int z = 0; z < sz; z += 2, n++) {
+        int px = x0 + x, pz = z0 + z;
+        int y = heights.computeIfAbsent(BlockPos.asLong(px, 0, pz), k -> {
+          try { BlockPos g = ground(px, pz, l); return l.read(g).getFluidState().isEmpty() ? g.getY() : Integer.MIN_VALUE; }
+          catch (IllegalArgumentException e) { return Integer.MIN_VALUE; }
+        });
+        if (y == Integer.MIN_VALUE) wet++; else ys.add(y);
+      }
+      if (ys.isEmpty() || wet * 10 > n) continue;
+      Collections.sort(ys);
+      int mid = ys.get(ys.size() / 2);
+      long cost = wet * 12L + Math.abs(dx) / 4 + Math.abs(dz) / 4;
+      for (int y : ys) cost += Math.abs(y - mid);
+      if (cost >= bestCost) continue;
+      if (used.stream().anyMatch(p -> p.getY() >= mid - 2 && p.getX() >= x0 && p.getX() < x0 + sx && p.getZ() >= z0 && p.getZ() < z0 + sz)) continue;
+      bestCost = cost; best = new BlockPos(x0, mid, z0);
+    }
+    if (best == null) throw new IllegalArgumentException("no dry " + sx + "x" + sz + " spot free of chests within " + r + ", travel somewhere else");
+    anchors.put("site", best); said.add("site " + World.rel(best) + " (saved as site)");
+  }
+
   /** nearest flat, dry, clear spot */
   private void site(List<String> w, Layer l) {
     String[] size = w.get(1).split("x");
     int sx = Integer.parseInt(size[0]), sz = Integer.parseInt(size[1]), r = Math.min(64, w.size() > 2 ? Integer.parseInt(w.get(2)) : 24);
+    if (w.contains("rough")) { rough(sx, sz, r, l); return; }
     BlockPos me = Mod.mc().player.blockPosition();
     Map<Long, Integer> heights = new HashMap<>();
     BiFunction<Integer, Integer, Integer> height = (x, z) -> heights.computeIfAbsent(BlockPos.asLong(x, 0, z), k -> {

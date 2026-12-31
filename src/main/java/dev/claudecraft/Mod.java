@@ -158,7 +158,7 @@ public class Mod implements ClientModInitializer {
         case "project" -> {
           String action = str(a, "action", "status");
           String r = switch (action) {
-            case "start" -> Project.start(str(a, "name", "project"), a.has("stages") ? a.getAsJsonArray("stages") : null);
+            case "start" -> a.has("theme") && !a.has("stages") ? Project.template(str(a, "name", "project"), str(a, "theme", ""), str(a, "size", "")) : Project.start(str(a, "name", "project"), a.has("stages") ? a.getAsJsonArray("stages") : null);
             case "pause" -> Project.pause();
             case "resume" -> Project.resume();
             case "clear" -> Project.clear();
